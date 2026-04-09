@@ -17,6 +17,9 @@ import {
   touchAppSession,
 } from "./session/AppSession";
 import { ILoggingService } from "./service/LoggingService";
+import type { IAttendeeListController } from "./rsvp/AttendeeListController";
+import type { ICommentController } from "./comments/CommentController";
+import type { IEventRepository } from "./events/Event";
 
 type AsyncRequestHandler = RequestHandler;
 
@@ -36,6 +39,9 @@ class ExpressApp implements IApp {
   constructor(
     private readonly authController: IAuthController,
     private readonly logger: ILoggingService,
+    private readonly attendeeListController: IAttendeeListController,
+    private readonly commentController: ICommentController,
+    private readonly eventRepo: IEventRepository,
   ) {
     this.app = express();
     this.registerMiddleware();
@@ -237,6 +243,21 @@ class ExpressApp implements IApp {
       }),
     );
 
+    // ── Events list (demo landing page) ─────────────────────────────
+    this.app.get(
+      "/events",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        // For Sprint 1 we list seed events directly from the event repo.
+        const events = [
+          await this.eventRepo.findById("event-1"),
+          await this.eventRepo.findById("event-2"),
+        ].filter(Boolean);
+        res.render("events/list", { events, currentUser, session: recordPageView(sessionStore(req)) });
+      }),
+    );
+
     // ── Authenticated home page ──────────────────────────────────────
     // TODO: Replace this placeholder with your project's main page.
 
@@ -250,6 +271,102 @@ class ExpressApp implements IApp {
         const browserSession = recordPageView(sessionStore(req));
         this.logger.info(`GET /home for ${browserSession.browserLabel}`);
         res.render("home", { session: browserSession, pageError: null });
+      }),
+    );
+
+    // ── Event detail page (demo — shows comments + attendee list link) ─
+    this.app.get(
+      "/events/:eventId",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        const event = await this.eventRepo.findById(req.params.eventId as string);
+        if (!event) {
+          res.status(404).render("partials/error", { message: "Event not found.", layout: false });
+          return;
+        }
+
+        // Comments are loaded via HTMX (hx-get on page load) to keep the page clean.
+        res.render("events/detail", {
+          event,
+          currentUser,
+          session: recordPageView(sessionStore(req)),
+        });
+      }),
+    );
+
+    // ── Feature 12: Attendee List ─────────────────────────────────────
+    // Only the event organizer or an admin can view this page.
+    this.app.get(
+      "/events/:eventId/attendees",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) return;
+
+        const { eventId } = req.params;
+        const event = await this.eventRepo.findById(eventId as string);
+        const eventTitle = event?.title ?? "Unknown Event";
+
+        await this.attendeeListController.showAttendees(
+          res,
+          eventId as string,
+          currentUser.userId,
+          currentUser.role,
+          eventTitle,
+          recordPageView(sessionStore(req)),
+        );
+      }),
+    );
+
+    // ── Feature 13: Comments ──────────────────────────────────────────
+
+    // GET comments partial (used by HTMX to load the comment list).
+    this.app.get(
+      "/events/:eventId/comments",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        await this.commentController.listComments(res, req.params.eventId as string);
+      }),
+    );
+
+    // POST a new comment.
+    this.app.post(
+      "/events/:eventId/comments",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) return;
+
+        await this.commentController.postComment(
+          req,
+          res,
+          req.params.eventId as string,
+          currentUser.userId,
+        );
+      }),
+    );
+
+    // POST to delete a comment (HTML forms can't send DELETE, so we use POST).
+    this.app.post(
+      "/events/:eventId/comments/:commentId/delete",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) return;
+
+        await this.commentController.deleteComment(
+          req,
+          res,
+          req.params.commentId as string,
+          req.params.eventId as string,
+          currentUser.userId,
+          currentUser.role,
+        );
       }),
     );
 
@@ -273,6 +390,9 @@ class ExpressApp implements IApp {
 export function CreateApp(
   authController: IAuthController,
   logger: ILoggingService,
+  attendeeListController: IAttendeeListController,
+  commentController: ICommentController,
+  eventRepo: IEventRepository,
 ): IApp {
-  return new ExpressApp(authController, logger);
+  return new ExpressApp(authController, logger, attendeeListController, commentController, eventRepo);
 }
