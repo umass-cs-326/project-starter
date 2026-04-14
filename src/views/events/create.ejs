@@ -1,6 +1,7 @@
 <% if (pageError) { %>
   <%- include('../partials/error', { message: pageError }) %>
 <% } %>
+
 <div class="create-event">
   <h1>Create New Event</h1>
 
@@ -8,45 +9,45 @@
 
     <div class="form-group">
       <label for="title">Title <span aria-hidden="true">*</span></label>
-      <input type="text" id="title" name="title" required />
+      <input type="text" id="title" name="title" value="<%= formData.title ?? '' %>" required />
     </div>
 
     <div class="form-group">
       <label for="description">Description <span aria-hidden="true">*</span></label>
-      <textarea id="description" name="description" rows="4" required></textarea>
+      <textarea id="description" name="description" rows="4" required><%= formData.description ?? '' %></textarea>
     </div>
 
     <div class="form-group">
       <label for="location">Location <span aria-hidden="true">*</span></label>
-      <input type="text" id="location" name="location" required />
+      <input type="text" id="location" name="location" value="<%= formData.location ?? '' %>" required />
     </div>
 
     <div class="form-group">
       <label for="category">Category <span aria-hidden="true">*</span></label>
       <select id="category" name="category" required>
         <option value="">Select a category</option>
-        <option value="social">Social</option>
-        <option value="educational">Educational</option>
-        <option value="volunteer">Volunteer</option>
-        <option value="sports">Sports</option>
-        <option value="arts">Arts</option>
-        <option value="other">Other</option>
+        <% const categories = ["social", "educational", "volunteer", "sports", "arts", "other"]; %>
+        <% categories.forEach(function(cat) { %>
+          <option value="<%= cat %>" <%= formData.category === cat ? 'selected' : '' %>>
+            <%= cat.charAt(0).toUpperCase() + cat.slice(1) %>
+          </option>
+        <% }); %>
       </select>
     </div>
 
     <div class="form-group">
       <label for="startDatetime">Start Date & Time <span aria-hidden="true">*</span></label>
-      <input type="datetime-local" id="startDatetime" name="startDatetime" required />
+      <input type="datetime-local" id="startDatetime" name="startDatetime" value="<%= formData.startDatetime ?? '' %>" required />
     </div>
 
     <div class="form-group">
       <label for="endDatetime">End Date & Time <span aria-hidden="true">*</span></label>
-      <input type="datetime-local" id="endDatetime" name="endDatetime" required />
+      <input type="datetime-local" id="endDatetime" name="endDatetime" value="<%= formData.endDatetime ?? '' %>" required />
     </div>
 
     <div class="form-group">
       <label for="capacity">Capacity <span class="hint">(leave blank for no limit)</span></label>
-      <input type="number" id="capacity" name="capacity" min="1" />
+      <input type="number" id="capacity" name="capacity" min="1" value="<%= formData.capacity ?? '' %>" />
     </div>
 
     <div class="form-actions">
