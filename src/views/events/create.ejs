@@ -1,0 +1,55 @@
+<div class="create-event">
+  <h1>Create New Event</h1>
+
+  <form method="POST" action="/events/new">
+
+    <div class="form-group">
+      <label for="title">Title <span aria-hidden="true">*</span></label>
+      <input type="text" id="title" name="title" required />
+    </div>
+
+    <div class="form-group">
+      <label for="description">Description <span aria-hidden="true">*</span></label>
+      <textarea id="description" name="description" rows="4" required></textarea>
+    </div>
+
+    <div class="form-group">
+      <label for="location">Location <span aria-hidden="true">*</span></label>
+      <input type="text" id="location" name="location" required />
+    </div>
+
+    <div class="form-group">
+      <label for="category">Category <span aria-hidden="true">*</span></label>
+      <select id="category" name="category" required>
+        <option value="">Select a category</option>
+        <option value="social">Social</option>
+        <option value="educational">Educational</option>
+        <option value="volunteer">Volunteer</option>
+        <option value="sports">Sports</option>
+        <option value="arts">Arts</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="startDatetime">Start Date & Time <span aria-hidden="true">*</span></label>
+      <input type="datetime-local" id="startDatetime" name="startDatetime" required />
+    </div>
+
+    <div class="form-group">
+      <label for="endDatetime">End Date & Time <span aria-hidden="true">*</span></label>
+      <input type="datetime-local" id="endDatetime" name="endDatetime" required />
+    </div>
+
+    <div class="form-group">
+      <label for="capacity">Capacity <span class="hint">(leave blank for no limit)</span></label>
+      <input type="number" id="capacity" name="capacity" min="1" />
+    </div>
+
+    <div class="form-actions">
+      <button type="submit">Create Event</button>
+      <a href="/home">Cancel</a>
+    </div>
+
+  </form>
+</div>
