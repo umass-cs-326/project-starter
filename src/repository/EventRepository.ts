@@ -1,9 +1,15 @@
 import type { Event } from "../types/event";
 
+export type EventUpdateInput = Pick<
+  Event,
+  "title" | "description" | "location" | "category" | "startDatetime" | "endDatetime"
+>;
+
 export interface IEventRepository {
   findById(id: string): Promise<Event | undefined>;
   findByOrganizerId(organizerId: string): Promise<Event[]>;
   save(event: Event): Promise<Event>;
+  updateById(id: string, updates: EventUpdateInput): Promise<Event | undefined>;
   findAll(): Promise<Event[]>;
 }
 
@@ -23,6 +29,11 @@ class InMemoryEventRepository implements IEventRepository {
   async save(event: Event): Promise<Event> {
     this.events.set(event.id, event);
     return event;
+  }
+
+  async updateById(id: string, updates: EventUpdateInput): Promise<Event | undefined> {
+    void updates;
+    return this.events.get(id);
   }
 
   async findAll(): Promise<Event[]> {
