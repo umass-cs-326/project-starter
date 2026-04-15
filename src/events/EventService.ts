@@ -50,58 +50,77 @@ class EventService implements IEventService {
     );
   }
 
-  private assertPublishableEvent(event: Event): Result<Event, EventLifecycleError> {
+  private getPublishTransitionError(event: Event): EventLifecycleError | null {
     if (event.status === "draft") {
-      return Ok(event);
+      return null;
     }
 
     if (event.status === "past") {
-      return Err(
-        InvalidEventStateTransitionError(
-          "Past events cannot be published.",
-        ),
+      return InvalidEventStateTransitionError(
+        "Past events cannot be published.",
       );
     }
 
     if (event.status === "cancelled") {
-      return Err(
-        InvalidEventStateTransitionError(
-          "Cancelled events cannot be published.",
-        ),
+      return InvalidEventStateTransitionError(
+        "Cancelled events cannot be published.",
       );
     }
 
-    return Err(
-      InvalidEventStateTransitionError("Event is not in draft state."),
+    return InvalidEventStateTransitionError("Event is not in draft state.");
+  }
+
+  private getCancelTransitionError(event: Event): EventLifecycleError | null {
+    if (event.status === "published") {
+      return null;
+    }
+
+    if (event.status === "past") {
+      return InvalidEventStateTransitionError(
+        "Past events cannot be cancelled.",
+      );
+    }
+
+    if (event.status === "cancelled") {
+      return InvalidEventStateTransitionError(
+        "Cancelled events cannot be cancelled again.",
+      );
+    }
+
+    return InvalidEventStateTransitionError(
+      "Event is not in published state.",
     );
   }
 
-  private assertCancellableEvent(
-    event: Event,
-  ): Result<Event, EventLifecycleError> {
-    if (event.status === "published") {
-      return Ok(event);
+  private async transitionEvent(
+    eventId: string,
+    actor: ActingUser,
+    targetStatus: "published" | "cancelled",
+    unauthorizedMessage: string,
+    getTransitionError: (event: Event) => EventLifecycleError | null,
+  ): Promise<Result<Event, EventLifecycleError>> {
+    const event = await this.events.findById(eventId);
+
+    if (!event) {
+      return Err(EventNotFoundError("Event ID does not exist."));
     }
 
-    if (event.status === "past") {
-      return Err(
-        InvalidEventStateTransitionError(
-          "Past events cannot be cancelled.",
-        ),
-      );
+    if (!this.canManageEvent(actor, event)) {
+      return Err(UnauthorizedEventLifecycleError(unauthorizedMessage));
     }
 
-    if (event.status === "cancelled") {
-      return Err(
-        InvalidEventStateTransitionError(
-          "Cancelled events cannot be cancelled again.",
-        ),
-      );
+    const transitionError = getTransitionError(event);
+    if (transitionError) {
+      return Err(transitionError);
     }
 
-    return Err(
-      InvalidEventStateTransitionError("Event is not in published state."),
-    );
+    const updatedEvent = await this.events.updateStatusById(event.id, targetStatus);
+
+    if (!updatedEvent) {
+      return Err(EventNotFoundError("Event ID does not exist."));
+    }
+
+    return Ok(updatedEvent);
   }
 
   async createEvent(
@@ -169,64 +188,26 @@ class EventService implements IEventService {
     eventId: string,
     actor: ActingUser,
   ): Promise<Result<Event, EventLifecycleError>> {
-    const event = await this.events.findById(eventId);
-
-    if (!event) {
-      return Err(EventNotFoundError("Event ID does not exist."));
-    }
-
-    if (!this.canManageEvent(actor, event)) {
-      return Err(
-        UnauthorizedEventLifecycleError(
-          "Acting user is not permitted to publish this event.",
-        ),
-      );
-    }
-
-    const lifecycleCheck = this.assertPublishableEvent(event);
-    if (!lifecycleCheck.ok) {
-      return lifecycleCheck;
-    }
-
-    const updatedEvent = await this.events.updateStatusById(event.id, "published");
-
-    if (!updatedEvent) {
-      return Err(EventNotFoundError("Event ID does not exist."));
-    }
-
-    return Ok(updatedEvent);
+    return this.transitionEvent(
+      eventId,
+      actor,
+      "published",
+      "Acting user is not permitted to publish this event.",
+      (event) => this.getPublishTransitionError(event),
+    );
   }
 
   async cancelEvent(
     eventId: string,
     actor: ActingUser,
   ): Promise<Result<Event, EventLifecycleError>> {
-    const event = await this.events.findById(eventId);
-
-    if (!event) {
-      return Err(EventNotFoundError("Event ID does not exist."));
-    }
-
-    if (!this.canManageEvent(actor, event)) {
-      return Err(
-        UnauthorizedEventLifecycleError(
-          "Acting user is not permitted to cancel this event.",
-        ),
-      );
-    }
-
-    const lifecycleCheck = this.assertCancellableEvent(event);
-    if (!lifecycleCheck.ok) {
-      return lifecycleCheck;
-    }
-
-    const updatedEvent = await this.events.updateStatusById(event.id, "cancelled");
-
-    if (!updatedEvent) {
-      return Err(EventNotFoundError("Event ID does not exist."));
-    }
-
-    return Ok(updatedEvent);
+    return this.transitionEvent(
+      eventId,
+      actor,
+      "cancelled",
+      "Acting user is not permitted to cancel this event.",
+      (event) => this.getCancelTransitionError(event),
+    );
   }
 }
 
