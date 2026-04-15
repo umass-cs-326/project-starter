@@ -286,6 +286,44 @@ class ExpressApp implements IApp {
     );
 
     this.app.get(
+      "/events/:id/edit",
+      asyncHandler(async (req, res) => {
+        if (!this.requireRole(req, res, ["staff", "admin"], "Only organizers and admins can edit events.")) {
+          return;
+        }
+
+        await this.eventController.showEditEventForm(
+          res,
+          typeof req.params.id === "string" ? req.params.id : "",
+          touchAppSession(sessionStore(req)),
+        );
+      }),
+    );
+
+    this.app.post(
+      "/events/:id/edit",
+      asyncHandler(async (req, res) => {
+        if (!this.requireRole(req, res, ["staff", "admin"], "Only organizers and admins can edit events.")) {
+          return;
+        }
+
+        await this.eventController.editEventFromForm(
+          res,
+          typeof req.params.id === "string" ? req.params.id : "",
+          {
+            title: typeof req.body.title === "string" ? req.body.title : "",
+            description: typeof req.body.description === "string" ? req.body.description : "",
+            location: typeof req.body.location === "string" ? req.body.location : "",
+            category: typeof req.body.category === "string" ? req.body.category : "",
+            startDatetime: typeof req.body.startDatetime === "string" ? req.body.startDatetime : "",
+            endDatetime: typeof req.body.endDatetime === "string" ? req.body.endDatetime : "",
+          },
+          touchAppSession(sessionStore(req)),
+        );
+      }),
+    );
+
+    this.app.get(
       "/events/:id",
       asyncHandler(async (req, res) => {
         if (!this.requireAuthenticated(req, res)) {
