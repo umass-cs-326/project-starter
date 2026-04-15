@@ -243,4 +243,68 @@ describe("EventService", () => {
       expect(result.value.message).toBe("Past events cannot be cancelled.");
     }
   });
+
+  it("loads an event by id for an authenticated viewer when not draft", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        status: "published",
+        organizerId: "owner-id",
+      }),
+    );
+
+    const result = await service.getEventById("event-1", {
+      userId: "different-user",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.id).toBe("event-1");
+      expect(result.value.status).toBe("published");
+    }
+  });
+
+  it("rejects loading a draft event for a non-owner organizer", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        status: "draft",
+        organizerId: "owner-id",
+      }),
+    );
+
+    const result = await service.getEventById("event-1", {
+      userId: "another-organizer",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+      expect(result.value.message).toBe(
+        "Acting user is not permitted to view this draft event.",
+      );
+    }
+  });
+
+  it("rejects loading a missing event by id", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    const result = await service.getEventById("missing-event", {
+      userId: "user-admin",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("EventNotFoundError");
+      expect(result.value.message).toBe("Event ID does not exist.");
+    }
+  });
 });
