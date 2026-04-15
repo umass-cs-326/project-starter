@@ -59,6 +59,25 @@
     </p>
   </div>
 
+  <div class="mb-4 p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900">
+    <h3 class="text-sm font-semibold mb-1">Expected Success</h3>
+    <p class="text-sm mb-0">
+      Valid publish and cancel actions redirect back to Home after the state transition is applied.
+    </p>
+  </div>
+
+  <div class="mb-4 p-4 rounded-xl border border-amber-200 bg-amber-50 text-amber-900">
+    <h3 class="text-sm font-semibold mb-2">Expected Lifecycle Errors</h3>
+    <ul class="list-disc pl-5 space-y-1 text-sm mb-0">
+      <li>Event ID does not exist.</li>
+      <li>Acting user is not permitted to publish/cancel this event.</li>
+      <li>Event is not in draft state.</li>
+      <li>Event is not in published state.</li>
+      <li>Past events cannot be published/cancelled.</li>
+      <li>Cancelled events cannot be published/cancelled again.</li>
+    </ul>
+  </div>
+
   <label for="lifecycleEventId" class="text-sm font-medium">Event ID</label>
   <input
     id="lifecycleEventId"
