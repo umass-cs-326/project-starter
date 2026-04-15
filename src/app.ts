@@ -256,6 +256,19 @@ class ExpressApp implements IApp {
     );
 
     this.app.get(
+      "/events/:id",
+      asyncHandler(async (req, res) => {
+      if (!this.requireAuthenticated(req, res)) {
+        return;
+      }
+
+      const browserSession = recordPageView(sessionStore(req));
+      this.logger.info(`GET /events/:id for ${browserSession.browserLabel}`);
+      res.render("home", { session: browserSession, pageError: null });
+      }),
+    );
+
+    this.app.get(
       "/events/new",
       asyncHandler(async (req, res) => {
         if (!this.requireAuthenticated(req, res)) {
