@@ -324,8 +324,8 @@ class EventService implements IEventService {
     }
 
     const fieldsResult = this.validateEventFields(input);
-    if (!fieldsResult.ok) {
-      return fieldsResult;
+    if (fieldsResult.ok === false) {
+      return Err(fieldsResult.value);
     }
 
     const { title, description, location, category, startDatetime, endDatetime } =
@@ -375,8 +375,8 @@ class EventService implements IEventService {
     }
 
     const fieldsResult = this.validateEventFields(input);
-    if (!fieldsResult.ok) {
-      return fieldsResult;
+    if (fieldsResult.ok === false) {
+      return Err(fieldsResult.value);
     }
 
     const updatedEvent = await this.events.updateById(eventId, fieldsResult.value);
