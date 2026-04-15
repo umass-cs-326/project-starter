@@ -259,11 +259,41 @@ class EventService implements IEventService {
   }
 
   async editEvent(
-    _eventId: string,
-    _input: EditEventInput,
-    _actor: ActingUser,
+    eventId: string,
+    input: EditEventInput,
+    actor: ActingUser,
   ): Promise<Result<Event, EventError | EventLifecycleError>> {
-    return Err(EventNotFoundError("Not implemented."));
+    const event = await this.events.findById(eventId);
+
+    if (!event) {
+      return Err(EventNotFoundError("Event ID does not exist."));
+    }
+
+    if (!this.canManageEvent(actor, event)) {
+      return Err(
+        UnauthorizedEventLifecycleError(
+          "Acting user is not permitted to edit this event.",
+        ),
+      );
+    }
+
+    const stateError = this.getEditStateError(event);
+    if (stateError) {
+      return Err(stateError);
+    }
+
+    const fieldsResult = this.validateEventFields(input);
+    if (!fieldsResult.ok) {
+      return fieldsResult;
+    }
+
+    const updatedEvent = await this.events.updateById(eventId, fieldsResult.value);
+
+    if (!updatedEvent) {
+      return Err(EventNotFoundError("Event ID does not exist."));
+    }
+
+    return Ok(updatedEvent);
   }
 
   async publishEvent(
