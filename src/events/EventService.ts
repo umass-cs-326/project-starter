@@ -3,7 +3,9 @@ import { Err, Ok, type Result } from "../lib/result";
 import type { IEventRepository } from "../repository/EventRepository";
 import type { Event } from "../types/event";
 import {
+  EventNotFoundError,
   InvalidEventStateTransitionError,
+  UnauthorizedEventLifecycleError,
   ValidationError,
   type EventError,
   type EventLifecycleError,
@@ -40,6 +42,67 @@ export interface IEventService {
 
 class EventService implements IEventService {
   constructor(private readonly events: IEventRepository) {}
+
+  private canManageEvent(actor: ActingUser, event: Event): boolean {
+    return (
+      actor.role === "admin" ||
+      (actor.role === "organizer" && actor.userId === event.organizerId)
+    );
+  }
+
+  private assertPublishableEvent(event: Event): Result<Event, EventLifecycleError> {
+    if (event.status === "draft") {
+      return Ok(event);
+    }
+
+    if (event.status === "past") {
+      return Err(
+        InvalidEventStateTransitionError(
+          "Past events cannot be published.",
+        ),
+      );
+    }
+
+    if (event.status === "cancelled") {
+      return Err(
+        InvalidEventStateTransitionError(
+          "Cancelled events cannot be published.",
+        ),
+      );
+    }
+
+    return Err(
+      InvalidEventStateTransitionError("Event is not in draft state."),
+    );
+  }
+
+  private assertCancellableEvent(
+    event: Event,
+  ): Result<Event, EventLifecycleError> {
+    if (event.status === "published") {
+      return Ok(event);
+    }
+
+    if (event.status === "past") {
+      return Err(
+        InvalidEventStateTransitionError(
+          "Past events cannot be cancelled.",
+        ),
+      );
+    }
+
+    if (event.status === "cancelled") {
+      return Err(
+        InvalidEventStateTransitionError(
+          "Cancelled events cannot be cancelled again.",
+        ),
+      );
+    }
+
+    return Err(
+      InvalidEventStateTransitionError("Event is not in published state."),
+    );
+  }
 
   async createEvent(
     input: CreateEventInput,
@@ -106,22 +169,64 @@ class EventService implements IEventService {
     eventId: string,
     actor: ActingUser,
   ): Promise<Result<Event, EventLifecycleError>> {
-    return Err(
-      InvalidEventStateTransitionError(
-        `Lifecycle publishing is not implemented yet for ${eventId} by ${actor.userId}.`,
-      ),
-    );
+    const event = await this.events.findById(eventId);
+
+    if (!event) {
+      return Err(EventNotFoundError("Event ID does not exist."));
+    }
+
+    if (!this.canManageEvent(actor, event)) {
+      return Err(
+        UnauthorizedEventLifecycleError(
+          "Acting user is not permitted to publish this event.",
+        ),
+      );
+    }
+
+    const lifecycleCheck = this.assertPublishableEvent(event);
+    if (!lifecycleCheck.ok) {
+      return lifecycleCheck;
+    }
+
+    const updatedEvent = await this.events.updateStatusById(event.id, "published");
+
+    if (!updatedEvent) {
+      return Err(EventNotFoundError("Event ID does not exist."));
+    }
+
+    return Ok(updatedEvent);
   }
 
   async cancelEvent(
     eventId: string,
     actor: ActingUser,
   ): Promise<Result<Event, EventLifecycleError>> {
-    return Err(
-      InvalidEventStateTransitionError(
-        `Lifecycle cancellation is not implemented yet for ${eventId} by ${actor.userId}.`,
-      ),
-    );
+    const event = await this.events.findById(eventId);
+
+    if (!event) {
+      return Err(EventNotFoundError("Event ID does not exist."));
+    }
+
+    if (!this.canManageEvent(actor, event)) {
+      return Err(
+        UnauthorizedEventLifecycleError(
+          "Acting user is not permitted to cancel this event.",
+        ),
+      );
+    }
+
+    const lifecycleCheck = this.assertCancellableEvent(event);
+    if (!lifecycleCheck.ok) {
+      return lifecycleCheck;
+    }
+
+    const updatedEvent = await this.events.updateStatusById(event.id, "cancelled");
+
+    if (!updatedEvent) {
+      return Err(EventNotFoundError("Event ID does not exist."));
+    }
+
+    return Ok(updatedEvent);
   }
 }
 
