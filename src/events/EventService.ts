@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Err, Ok, type Result } from "../lib/result";
 import type { IEventRepository } from "../repository/EventRepository";
-import type { Event } from "../types/event";
+import type { Event, EventListFilters, EventListTimeframe, EventListViewData } from "../types/event";
 import {
   EventNotFoundError,
   InvalidEventStateTransitionError,
@@ -28,6 +28,10 @@ export interface ActingUser {
 }
 
 export interface IEventService {
+  listPublishedEvents(
+    filters: { category: string; timeframe: string },
+    now?: Date,
+  ): Promise<Result<EventListViewData, never>>;
   getEventById(
     eventId: string,
     actor: ActingUser,
@@ -100,6 +104,94 @@ class EventService implements IEventService {
     }
 
     return Ok({ title, description, location, category, startDatetime, endDatetime });
+  }
+
+  private normalizeTimeframe(timeframe: string): EventListTimeframe {
+    if (timeframe === "week" || timeframe === "weekend") {
+      return timeframe;
+    }
+
+    return "all";
+  }
+
+  private isUpcoming(event: Event, now: Date): boolean {
+    return event.startDatetime.getTime() >= now.getTime();
+  }
+
+  private isWithinWeek(event: Event, now: Date): boolean {
+    const weekEnd = now.getTime() + 7 * 24 * 60 * 60 * 1000;
+    const start = event.startDatetime.getTime();
+    return start >= now.getTime() && start < weekEnd;
+  }
+
+  private getUpcomingWeekendWindow(now: Date): { start: Date; end: Date } {
+    const start = new Date(now);
+    start.setUTCHours(0, 0, 0, 0);
+
+    const day = start.getUTCDay();
+    const daysUntilSaturday = day === 6 ? 0 : day === 0 ? -1 : 6 - day;
+    start.setUTCDate(start.getUTCDate() + daysUntilSaturday);
+
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 2);
+
+    return { start, end };
+  }
+
+  private isWithinWeekend(event: Event, now: Date): boolean {
+    const { start, end } = this.getUpcomingWeekendWindow(now);
+    const eventStart = event.startDatetime.getTime();
+    return eventStart >= start.getTime() && eventStart < end.getTime();
+  }
+
+  private buildPublishedEventList(
+    events: Event[],
+    filters: EventListFilters,
+    now: Date,
+  ): EventListViewData {
+    const upcomingPublishedEvents = events
+      .filter((event) => event.status === "published")
+      .filter((event) => this.isUpcoming(event, now))
+      .sort((left, right) => left.startDatetime.getTime() - right.startDatetime.getTime());
+
+    const availableCategories = Array.from(
+      new Set(upcomingPublishedEvents.map((event) => event.category)),
+    ).sort((left, right) => left.localeCompare(right));
+
+    const categoryFilteredEvents = filters.category
+      ? upcomingPublishedEvents.filter((event) => event.category === filters.category)
+      : upcomingPublishedEvents;
+
+    const timeframeFilteredEvents = categoryFilteredEvents.filter((event) => {
+      if (filters.timeframe === "week") {
+        return this.isWithinWeek(event, now);
+      }
+
+      if (filters.timeframe === "weekend") {
+        return this.isWithinWeekend(event, now);
+      }
+
+      return true;
+    });
+
+    return {
+      events: timeframeFilteredEvents,
+      filters,
+      availableCategories,
+    };
+  }
+
+  async listPublishedEvents(
+    filters: { category: string; timeframe: string },
+    now: Date = new Date(),
+  ): Promise<Result<EventListViewData, never>> {
+    const normalizedFilters: EventListFilters = {
+      category: filters.category.trim(),
+      timeframe: this.normalizeTimeframe(filters.timeframe),
+    };
+
+    const events = await this.events.findAll();
+    return Ok(this.buildPublishedEventList(events, normalizedFilters, now));
   }
 
   private canManageEvent(actor: ActingUser, event: Event): boolean {

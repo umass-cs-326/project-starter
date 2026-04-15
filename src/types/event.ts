@@ -35,3 +35,16 @@ export interface OrganizerDashboardData {
   cancelled: Event[];
   past: Event[];
 }
+
+export type EventListTimeframe = "all" | "week" | "weekend";
+
+export interface EventListFilters {
+  category: string;
+  timeframe: EventListTimeframe;
+}
+
+export interface EventListViewData {
+  events: Event[];
+  filters: EventListFilters;
+  availableCategories: string[];
+}
