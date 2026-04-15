@@ -1,8 +1,8 @@
 import type { Response } from "express";
 import type { IAppBrowserSession } from "../session/AppSession";
 import type { ILoggingService } from "../service/LoggingService";
-import type { CreateEventInput, IEventService } from "./EventService";
-import type { EventError } from "./errors";
+import type { ActingUser, CreateEventInput, IEventService } from "./EventService";
+import type { EventError, EventLifecycleError } from "./errors";
 
 export interface EventFormValues {
   title: string;
@@ -24,6 +24,16 @@ export interface IEventController {
     res: Response,
     input: EventFormValues,
     organizerId: string,
+    session: IAppBrowserSession,
+  ): Promise<void>;
+  publishEventFromRequest(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void>;
+  cancelEventFromRequest(
+    res: Response,
+    eventId: string,
     session: IAppBrowserSession,
   ): Promise<void>;
 }
@@ -49,6 +59,82 @@ class EventController implements IEventController {
     }
 
     return 500;
+  }
+
+  private mapLifecycleErrorStatus(error: EventLifecycleError): number {
+    if (error.name === "EventNotFoundError") {
+      return 404;
+    }
+
+    if (error.name === "UnauthorizedEventLifecycleError") {
+      return 403;
+    }
+
+    if (error.name === "InvalidEventStateTransitionError") {
+      return 400;
+    }
+
+    return 500;
+  }
+
+  private resolveActingUser(session: IAppBrowserSession): ActingUser | null {
+    const authenticatedUser = session.authenticatedUser;
+
+    if (!authenticatedUser) {
+      return null;
+    }
+
+    const role =
+      authenticatedUser.role === "admin"
+        ? "admin"
+        : authenticatedUser.role === "staff"
+          ? "organizer"
+          : "member";
+
+    return {
+      userId: authenticatedUser.userId,
+      role,
+    };
+  }
+
+  private async handleLifecycleAction(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+    action: "publish" | "cancel",
+  ): Promise<void> {
+    const actor = this.resolveActingUser(session);
+    if (!actor) {
+      res.status(401).render("partials/error", {
+        message: "Please log in to continue.",
+        layout: false,
+      });
+      return;
+    }
+
+    const result =
+      action === "publish"
+        ? await this.service.publishEvent(eventId, actor)
+        : await this.service.cancelEvent(eventId, actor);
+
+    if (result.ok === false) {
+      const status = this.mapLifecycleErrorStatus(result.value);
+      const log = status >= 500 ? this.logger.error : this.logger.warn;
+      log.call(
+        this.logger,
+        `${action === "publish" ? "Publish" : "Cancel"} event failed: ${result.value.message}`,
+      );
+      res.status(status).render("partials/error", {
+        message: result.value.message,
+        layout: false,
+      });
+      return;
+    }
+
+    this.logger.info(
+      `${action === "publish" ? "Published" : "Cancelled"} event ${result.value.id} for ${actor.userId}`,
+    );
+    res.redirect("/home");
   }
 
   async showCreateEventForm(
@@ -83,6 +169,22 @@ class EventController implements IEventController {
 
     this.logger.info(`Created event ${result.value.id} for organizer ${organizerId}`);
     res.redirect("/home");
+  }
+
+  async publishEventFromRequest(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void> {
+    await this.handleLifecycleAction(res, eventId, session, "publish");
+  }
+
+  async cancelEventFromRequest(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void> {
+    await this.handleLifecycleAction(res, eventId, session, "cancel");
   }
 }
 
