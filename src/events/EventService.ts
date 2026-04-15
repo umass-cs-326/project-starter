@@ -54,6 +54,54 @@ export interface IEventService {
 class EventService implements IEventService {
   constructor(private readonly events: IEventRepository) {}
 
+  private validateEventFields(input: CreateEventInput): Result<
+    {
+      title: string;
+      description: string;
+      location: string;
+      category: string;
+      startDatetime: Date;
+      endDatetime: Date;
+    },
+    EventError
+  > {
+    const title = input.title.trim();
+    if (!title) {
+      return Err(ValidationError("Title is required."));
+    }
+
+    const description = input.description.trim();
+    if (!description) {
+      return Err(ValidationError("Description is required."));
+    }
+
+    const location = input.location.trim();
+    if (!location) {
+      return Err(ValidationError("Location is required."));
+    }
+
+    const category = input.category.trim();
+    if (!category) {
+      return Err(ValidationError("Category is required."));
+    }
+
+    const startDatetime = new Date(input.startDatetime);
+    if (Number.isNaN(startDatetime.getTime())) {
+      return Err(ValidationError("Start time is required."));
+    }
+
+    const endDatetime = new Date(input.endDatetime);
+    if (Number.isNaN(endDatetime.getTime())) {
+      return Err(ValidationError("End time is required."));
+    }
+
+    if (endDatetime <= startDatetime) {
+      return Err(ValidationError("End time must be after start time."));
+    }
+
+    return Ok({ title, description, location, category, startDatetime, endDatetime });
+  }
+
   private canManageEvent(actor: ActingUser, event: Event): boolean {
     return (
       actor.role === "admin" ||
@@ -159,43 +207,17 @@ class EventService implements IEventService {
     input: CreateEventInput,
     organizerId: string,
   ): Promise<Result<Event, EventError>> {
-    const title = input.title.trim();
-    if (!title) {
-      return Err(ValidationError("Title is required."));
-    }
-
-    const description = input.description.trim();
-    if (!description) {
-      return Err(ValidationError("Description is required."));
-    }
-
-    const location = input.location.trim();
-    if (!location) {
-      return Err(ValidationError("Location is required."));
-    }
-
-    const category = input.category.trim();
-    if (!category) {
-      return Err(ValidationError("Category is required."));
-    }
-
     if (!organizerId.trim()) {
       return Err(ValidationError("Organizer is required."));
     }
 
-    const startDatetime = new Date(input.startDatetime);
-    if (Number.isNaN(startDatetime.getTime())) {
-      return Err(ValidationError("Start time is required."));
+    const fieldsResult = this.validateEventFields(input);
+    if (!fieldsResult.ok) {
+      return fieldsResult;
     }
 
-    const endDatetime = new Date(input.endDatetime);
-    if (Number.isNaN(endDatetime.getTime())) {
-      return Err(ValidationError("End time is required."));
-    }
-
-    if (endDatetime <= startDatetime) {
-      return Err(ValidationError("End time must be after start time."));
-    }
+    const { title, description, location, category, startDatetime, endDatetime } =
+      fieldsResult.value;
 
     const now = new Date();
     const event: Event = {
