@@ -17,6 +17,7 @@ function createNoopLogger(): ILoggingService {
 }
 
 function createLifecycleTestApp() {
+  const detailCalls: Array<{ eventId: string; session: IAppBrowserSession }> = [];
   const publishCalls: Array<{ eventId: string; session: IAppBrowserSession }> = [];
   const cancelCalls: Array<{ eventId: string; session: IAppBrowserSession }> = [];
 
@@ -52,6 +53,10 @@ function createLifecycleTestApp() {
   };
 
   const eventController: IEventController = {
+    async showEventDetail(res, eventId, session) {
+      detailCalls.push({ eventId, session });
+      res.status(200).send(`event-detail:${eventId}`);
+    },
     async showCreateEventForm(res, session) {
       res.render("events/new", {
         formValues: {
@@ -81,6 +86,7 @@ function createLifecycleTestApp() {
 
   return {
     app: CreateApp(authController, eventController, createNoopLogger()).getExpressApp(),
+    detailCalls,
     publishCalls,
     cancelCalls,
   };
@@ -168,6 +174,24 @@ describe("Event creation HTTP flow", () => {
 });
 
 describe("Event lifecycle HTTP flow", () => {
+  it("forwards authenticated event detail requests to the event controller", async () => {
+    const { app, detailCalls } = createLifecycleTestApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent.get("/events/event-1");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("event-detail:event-1");
+    expect(detailCalls).toHaveLength(1);
+    expect(detailCalls[0].eventId).toBe("event-1");
+    expect(detailCalls[0].session.authenticatedUser?.userId).toBe("staff-user");
+  });
+
   it("blocks unauthenticated publish requests", async () => {
     const { app, publishCalls } = createLifecycleTestApp();
 
@@ -214,5 +238,40 @@ describe("Event lifecycle HTTP flow", () => {
     expect(cancelCalls[0].eventId).toBe("event-2");
     expect(cancelCalls[0].session.authenticatedUser?.userId).toBe("staff-user");
     expect(cancelCalls[0].session.authenticatedUser?.role).toBe("staff");
+  });
+});
+
+describe("Event lifecycle UI flow", () => {
+  it("renders event lookup controls on the authenticated home page", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent.get("/home");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("Open Event by ID");
+    expect(response.text).toContain("View Event Details");
+    expect(response.text).toContain("lifecycleEventId");
+    expect(response.text).toContain("/events/");
+  });
+
+  it("shows lifecycle error feedback when publishing a missing event", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent.post("/events/missing-event/publish");
+
+    expect(response.status).toBe(404);
+    expect(response.text).toContain("Event ID does not exist.");
   });
 });

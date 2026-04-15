@@ -3,6 +3,7 @@ import type { IAppBrowserSession } from "../session/AppSession";
 import type { ILoggingService } from "../service/LoggingService";
 import type { ActingUser, CreateEventInput, IEventService } from "./EventService";
 import type { EventError, EventLifecycleError } from "./errors";
+import type { Event } from "../types/event";
 
 export interface EventFormValues {
   title: string;
@@ -14,6 +15,11 @@ export interface EventFormValues {
 }
 
 export interface IEventController {
+  showEventDetail(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void>;
   showCreateEventForm(
     res: Response,
     session: IAppBrowserSession,
@@ -112,6 +118,8 @@ class EventController implements IEventController {
       return;
     }
 
+    const isHtmxRequest = res.req?.get("HX-Request") === "true";
+
     const result =
       action === "publish"
         ? await this.service.publishEvent(eventId, actor)
@@ -124,6 +132,30 @@ class EventController implements IEventController {
         this.logger,
         `${action === "publish" ? "Publish" : "Cancel"} event failed: ${result.value.message}`,
       );
+
+      if (isHtmxRequest) {
+        await this.renderLifecyclePanel(
+          res,
+          actor,
+          eventId,
+          session,
+          status,
+          result.value.message,
+          null,
+        );
+        return;
+      }
+
+      const lookup = await this.service.getEventById(eventId, actor);
+      if (lookup.ok) {
+        res.status(status).render("events/detail", {
+          session,
+          event: lookup.value,
+          pageError: result.value.message,
+        });
+        return;
+      }
+
       res.status(status).render("partials/error", {
         message: result.value.message,
         layout: false,
@@ -134,7 +166,49 @@ class EventController implements IEventController {
     this.logger.info(
       `${action === "publish" ? "Published" : "Cancelled"} event ${result.value.id} for ${actor.userId}`,
     );
-    res.redirect("/home");
+
+    if (isHtmxRequest) {
+      await this.renderLifecyclePanel(
+        res,
+        actor,
+        result.value.id,
+        session,
+        200,
+        null,
+        action === "publish" ? "Event published." : "Event cancelled.",
+      );
+      return;
+    }
+
+    res.redirect(`/events/${encodeURIComponent(result.value.id)}`);
+  }
+
+  private async renderLifecyclePanel(
+    res: Response,
+    actor: ActingUser,
+    eventId: string,
+    session: IAppBrowserSession,
+    status: number,
+    lifecycleError: string | null,
+    lifecycleSuccess: string | null,
+  ): Promise<void> {
+    const lookup = await this.service.getEventById(eventId, actor);
+
+    if (lookup.ok === false) {
+      res.status(status).render("partials/error", {
+        message: lifecycleError ?? lookup.value.message,
+        layout: false,
+      });
+      return;
+    }
+
+    res.status(status).render("events/partials/lifecycle-panel", {
+      layout: false,
+      event: lookup.value,
+      session,
+      lifecycleError,
+      lifecycleSuccess,
+    });
   }
 
   async showCreateEventForm(
@@ -147,6 +221,41 @@ class EventController implements IEventController {
       formValues,
       pageError,
       session,
+    });
+  }
+
+  async showEventDetail(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void> {
+    const actor = this.resolveActingUser(session);
+    if (!actor) {
+      res.status(401).render("partials/error", {
+        message: "Please log in to continue.",
+        layout: false,
+      });
+      return;
+    }
+
+    const result = await this.service.getEventById(eventId, actor);
+
+    if (result.ok === false) {
+      const status = this.mapLifecycleErrorStatus(result.value);
+      const log = status >= 500 ? this.logger.error : this.logger.warn;
+      log.call(this.logger, `Load event detail failed: ${result.value.message}`);
+      res.status(status).render("partials/error", {
+        message: result.value.message,
+        layout: false,
+      });
+      return;
+    }
+
+    const event: Event = result.value;
+    res.render("events/detail", {
+      session,
+      event,
+      pageError: null,
     });
   }
 

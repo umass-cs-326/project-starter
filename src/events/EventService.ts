@@ -26,6 +26,10 @@ export interface ActingUser {
 }
 
 export interface IEventService {
+  getEventById(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, EventLifecycleError>>;
   createEvent(
     input: CreateEventInput,
     organizerId: string,
@@ -121,6 +125,27 @@ class EventService implements IEventService {
     }
 
     return Ok(updatedEvent);
+  }
+
+  async getEventById(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, EventLifecycleError>> {
+    const event = await this.events.findById(eventId);
+
+    if (!event) {
+      return Err(EventNotFoundError("Event ID does not exist."));
+    }
+
+    if (event.status === "draft" && !this.canManageEvent(actor, event)) {
+      return Err(
+        UnauthorizedEventLifecycleError(
+          "Acting user is not permitted to view this draft event.",
+        ),
+      );
+    }
+
+    return Ok(event);
   }
 
   async createEvent(
