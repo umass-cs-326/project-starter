@@ -422,12 +422,37 @@ class EventController implements IEventController {
   }
 
   async editEventFromForm(
-    _res: Response,
-    _eventId: string,
-    _input: EventFormValues,
-    _session: IAppBrowserSession,
+    res: Response,
+    eventId: string,
+    input: EventFormValues,
+    session: IAppBrowserSession,
   ): Promise<void> {
-    throw new Error("Not implemented.");
+    const actor = this.resolveActingUser(session);
+    if (!actor) {
+      res.status(401).render("partials/error", {
+        message: "Please log in to continue.",
+        layout: false,
+      });
+      return;
+    }
+
+    const result = await this.service.editEvent(eventId, input, actor);
+
+    if (result.ok === false) {
+      const error = result.value;
+      const status =
+        error.name === "ValidationError"
+          ? this.mapErrorStatus(error)
+          : this.mapLifecycleErrorStatus(error);
+      const log = status >= 500 ? this.logger.error : this.logger.warn;
+      log.call(this.logger, `Edit event failed: ${error.message}`);
+      res.status(status);
+      await this.showEditEventForm(res, eventId, session, input, error.message);
+      return;
+    }
+
+    this.logger.info(`Edited event ${result.value.id} by ${actor.userId}`);
+    res.redirect(`/events/${encodeURIComponent(result.value.id)}`);
   }
 }
 
