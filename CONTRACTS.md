@@ -117,10 +117,10 @@ Named Errors (`ok: false` error):
 
 Method Signature:
 ```typescript
-updateEvent(eventId: string, input: UpdateEventInput, actor: ActingUser): Result<Event, EventEditError>
+editEvent(eventId: string, input: EditEventInput, actor: ActingUser): Promise<Result<Event, EventError | EventLifecycleError>>
 ```
 
-Return Type: `Result<Event, EventEditError>`
+Return Type: `Promise<Result<Event, EventError | EventLifecycleError>>`
 
 Description:
 Updates an existing event when the acting user is authorized and the event is editable.
@@ -129,14 +129,14 @@ Editing is rejected for cancelled and past events.
 
 Parameters:
 * `eventId`: The ID of the event to update.
-* `input`: Event edit form data submitted from the UI.
+* `input`: `EditEventInput` — same shape as `CreateEventInput`:
   * `title`: Event title.
   * `description`: Event description.
   * `location`: Event location.
   * `category`: Event category.
   * `startDatetime`: ISO-like datetime string from the form.
   * `endDatetime`: ISO-like datetime string from the form.
-* `actor`: Authenticated user identity passed from controller.
+* `actor`: `ActingUser` — authenticated user identity passed from controller.
   * `userId`: Unique ID of acting user.
   * `role`: `'member' | 'organizer' | 'admin'`.
 
@@ -157,11 +157,11 @@ Success Result (`ok: true` value):
 }
 ```
 
-Named Errors (`ok: false` error):
+Named Errors (`ok: false` value):
 * `EventNotFoundError`: Event ID does not exist.
-* `UnauthorizedEventEditError`: Acting user is not permitted to edit this event.
-* `InvalidEventStateError`: Event is cancelled and cannot be edited.
-* `InvalidEventStateError`: Event is past and cannot be edited.
+* `UnauthorizedEventLifecycleError`: Acting user is not permitted to edit this event.
+* `InvalidEventStateTransitionError`: Cancelled events cannot be edited.
+* `InvalidEventStateTransitionError`: Past events cannot be edited.
 * `ValidationError`: Title is required.
 * `ValidationError`: Description is required.
 * `ValidationError`: Location is required.
