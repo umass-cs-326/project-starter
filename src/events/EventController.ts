@@ -366,13 +366,59 @@ class EventController implements IEventController {
   }
 
   async showEditEventForm(
-    _res: Response,
-    _eventId: string,
-    _session: IAppBrowserSession,
-    _formValues?: EventFormValues,
-    _pageError?: string | null,
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+    formValues?: EventFormValues,
+    pageError: string | null = null,
   ): Promise<void> {
-    throw new Error("Not implemented.");
+    const actor = this.resolveActingUser(session);
+    if (!actor) {
+      res.status(401).render("partials/error", {
+        message: "Please log in to continue.",
+        layout: false,
+      });
+      return;
+    }
+
+    if (actor.role === "member") {
+      res.status(403).render("partials/error", {
+        message: "Members cannot edit events.",
+        layout: false,
+      });
+      return;
+    }
+
+    const result = await this.service.getEventById(eventId, actor);
+
+    if (result.ok === false) {
+      const status = this.mapLifecycleErrorStatus(result.value);
+      const log = status >= 500 ? this.logger.error : this.logger.warn;
+      log.call(this.logger, `Load event for edit failed: ${result.value.message}`);
+      res.status(status).render("partials/error", {
+        message: result.value.message,
+        layout: false,
+      });
+      return;
+    }
+
+    const event = result.value;
+
+    const resolvedFormValues: EventFormValues = formValues ?? {
+      title: event.title,
+      description: event.description,
+      location: event.location,
+      category: event.category,
+      startDatetime: event.startDatetime.toISOString().slice(0, 16),
+      endDatetime: event.endDatetime.toISOString().slice(0, 16),
+    };
+
+    res.render("events/edit", {
+      session,
+      event,
+      formValues: resolvedFormValues,
+      pageError,
+    });
   }
 
   async editEventFromForm(
