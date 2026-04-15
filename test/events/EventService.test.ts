@@ -1,5 +1,23 @@
+import type { Event } from "../../src/types/event";
 import { CreateInMemoryEventRepository } from "../../src/repository/EventRepository";
 import { CreateEventService } from "../../src/events/EventService";
+
+function buildEvent(overrides: Partial<Event> = {}): Event {
+  return {
+    id: "event-1",
+    title: "Launch Party",
+    description: "Celebrate the release.",
+    location: "Campus Center",
+    category: "social",
+    status: "draft",
+    organizerId: "user-admin",
+    startDatetime: new Date("2026-05-01T18:00:00.000Z"),
+    endDatetime: new Date("2026-05-01T20:00:00.000Z"),
+    createdAt: new Date("2026-04-14T12:00:00.000Z"),
+    updatedAt: new Date("2026-04-14T12:00:00.000Z"),
+    ...overrides,
+  };
+}
 
 describe("EventService", () => {
   it("rejects blank required fields before saving", async () => {
@@ -81,5 +99,148 @@ describe("EventService", () => {
 
     const events = await repository.findByOrganizerId("user-admin");
     expect(events).toHaveLength(1);
+  });
+
+  it("publishes a draft event for the owning organizer", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    const draftEvent = buildEvent();
+    await repository.save(draftEvent);
+
+    jest.useFakeTimers();
+
+    try {
+      jest.setSystemTime(new Date("2026-04-15T10:00:00.000Z"));
+
+      const result = await service.publishEvent("event-1", {
+        userId: "user-admin",
+        role: "organizer",
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.status).toBe("published");
+        expect(result.value.updatedAt).toEqual(new Date("2026-04-15T10:00:00.000Z"));
+      }
+
+      const storedEvent = await repository.findById("event-1");
+      expect(storedEvent?.status).toBe("published");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("cancels a published event for an admin", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        status: "published",
+      }),
+    );
+
+    jest.useFakeTimers();
+
+    try {
+      jest.setSystemTime(new Date("2026-04-15T10:30:00.000Z"));
+
+      const result = await service.cancelEvent("event-1", {
+        userId: "user-admin",
+        role: "admin",
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.status).toBe("cancelled");
+        expect(result.value.updatedAt).toEqual(new Date("2026-04-15T10:30:00.000Z"));
+      }
+
+      const storedEvent = await repository.findById("event-1");
+      expect(storedEvent?.status).toBe("cancelled");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("rejects publishing a missing event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    const result = await service.publishEvent("missing-event", {
+      userId: "user-admin",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("EventNotFoundError");
+      expect(result.value.message).toBe("Event ID does not exist.");
+    }
+  });
+
+  it("rejects canceling a draft event for a non-owner organizer", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(buildEvent());
+
+    const result = await service.cancelEvent("event-1", {
+      userId: "user-staff",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+      expect(result.value.message).toBe(
+        "Acting user is not permitted to cancel this event.",
+      );
+    }
+  });
+
+  it("rejects publishing a cancelled event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        status: "cancelled",
+      }),
+    );
+
+    const result = await service.publishEvent("event-1", {
+      userId: "user-admin",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe("Cancelled events cannot be published.");
+    }
+  });
+
+  it("rejects canceling a past event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        status: "past",
+      }),
+    );
+
+    const result = await service.cancelEvent("event-1", {
+      userId: "user-admin",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe("Past events cannot be cancelled.");
+    }
   });
 });
