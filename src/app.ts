@@ -256,19 +256,6 @@ class ExpressApp implements IApp {
     );
 
     this.app.get(
-      "/events/:id",
-      asyncHandler(async (req, res) => {
-      if (!this.requireAuthenticated(req, res)) {
-        return;
-      }
-
-      const browserSession = recordPageView(sessionStore(req));
-      this.logger.info(`GET /events/:id for ${browserSession.browserLabel}`);
-      res.render("home", { session: browserSession, pageError: null });
-      }),
-    );
-
-    this.app.get(
       "/events/new",
       asyncHandler(async (req, res) => {
         if (!this.requireAuthenticated(req, res)) {
@@ -277,6 +264,24 @@ class ExpressApp implements IApp {
 
         const browserSession = recordPageView(sessionStore(req));
         await this.eventController.showCreateEventForm(res, browserSession);
+      }),
+    );
+
+    this.app.get(
+      "/events",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        await this.eventController.showEventList(
+          res,
+          {
+            category: typeof req.query.category === "string" ? req.query.category : "",
+            timeframe: typeof req.query.timeframe === "string" ? req.query.timeframe : "all",
+          },
+          touchAppSession(sessionStore(req)),
+        );
       }),
     );
 

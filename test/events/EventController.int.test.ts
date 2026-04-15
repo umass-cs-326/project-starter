@@ -2,6 +2,10 @@ import request from "supertest";
 import type { IAuthController } from "../../src/auth/AuthController";
 import type { IAuthenticatedUser, UserRole } from "../../src/auth/User";
 import { CreateApp } from "../../src/app";
+import { CreateEventController } from "../../src/events/EventController";
+import { CreateEventService } from "../../src/events/EventService";
+import type { Event } from "../../src/types/event";
+import { CreateInMemoryEventRepository } from "../../src/repository/EventRepository";
 import type { IAppBrowserSession, AppSessionStore } from "../../src/session/AppSession";
 import type { IEventController } from "../../src/events/EventController";
 import { signInAuthenticatedUser } from "../../src/session/AppSession";
@@ -20,6 +24,11 @@ function createLifecycleTestApp() {
   const detailCalls: Array<{ eventId: string; session: IAppBrowserSession }> = [];
   const publishCalls: Array<{ eventId: string; session: IAppBrowserSession }> = [];
   const cancelCalls: Array<{ eventId: string; session: IAppBrowserSession }> = [];
+  const listCalls: Array<{
+    query: { category?: string; timeframe?: string };
+    session: IAppBrowserSession;
+    isHtmx: boolean;
+  }> = [];
 
   const fakeUser = (role: UserRole): IAuthenticatedUser => ({
     id: `${role}-user`,
@@ -53,6 +62,16 @@ function createLifecycleTestApp() {
   };
 
   const eventController: IEventController = {
+    async showEventList(res, query, session) {
+      listCalls.push({
+        query,
+        session,
+        isHtmx: res.req?.get("HX-Request") === "true",
+      });
+      res.status(200).send(
+        `event-list:${query.category ?? ""}:${query.timeframe ?? ""}:${res.req?.get("HX-Request") === "true"}`,
+      );
+    },
     async showEventDetail(res, eventId, session) {
       detailCalls.push({ eventId, session });
       res.status(200).send(`event-detail:${eventId}`);
@@ -89,6 +108,7 @@ function createLifecycleTestApp() {
     detailCalls,
     publishCalls,
     cancelCalls,
+    listCalls,
   };
 }
 
@@ -273,5 +293,62 @@ describe("Event lifecycle UI flow", () => {
 
     expect(response.status).toBe(404);
     expect(response.text).toContain("Event ID does not exist.");
+  });
+});
+
+describe("Published event list HTTP flow", () => {
+  it("redirects unauthenticated users away from the published event list", async () => {
+    const { app, listCalls } = createLifecycleTestApp();
+
+    const response = await request(app).get("/events");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/login");
+    expect(listCalls).toHaveLength(0);
+  });
+
+  it("forwards authenticated published list requests to the event controller", async () => {
+    const { app, listCalls } = createLifecycleTestApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "user@app.test", password: "password123" });
+
+    const response = await agent.get("/events?category=career&timeframe=week");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("event-list:career:week:false");
+    expect(listCalls).toHaveLength(1);
+    expect(listCalls[0].query).toEqual({
+      category: "career",
+      timeframe: "week",
+    });
+    expect(listCalls[0].session.authenticatedUser?.userId).toBe("staff-user");
+    expect(listCalls[0].isHtmx).toBe(false);
+  });
+
+  it("forwards htmx published list requests to the event controller", async () => {
+    const { app, listCalls } = createLifecycleTestApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "user@app.test", password: "password123" });
+
+    const response = await agent
+      .get("/events?category=social&timeframe=weekend")
+      .set("HX-Request", "true");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("event-list:social:weekend:true");
+    expect(listCalls).toHaveLength(1);
+    expect(listCalls[0].query).toEqual({
+      category: "social",
+      timeframe: "weekend",
+    });
+    expect(listCalls[0].isHtmx).toBe(true);
   });
 });
