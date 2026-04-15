@@ -148,4 +148,81 @@ describe("EventRepository", () => {
       jest.useRealTimers();
     }
   });
+
+  it("supports lifecycle status update from draft to published", async () => {
+    const repository = CreateInMemoryEventRepository() as typeof CreateInMemoryEventRepository extends () => infer R
+      ? R & {
+          updateStatusById: (
+            id: string,
+            status: Event["status"],
+          ) => Promise<Event | undefined>;
+        }
+      : never;
+
+    const originalEvent = buildEvent({ status: "draft" });
+    await repository.save(originalEvent);
+
+    jest.useFakeTimers();
+
+    try {
+      jest.setSystemTime(new Date("2026-04-14T13:00:00.000Z"));
+
+      const updatedEvent = await repository.updateStatusById(
+        originalEvent.id,
+        "published",
+      );
+
+      expect(updatedEvent).toBeDefined();
+      expect(updatedEvent?.status).toBe("published");
+      expect(updatedEvent?.updatedAt).toEqual(new Date("2026-04-14T13:00:00.000Z"));
+      expect(updatedEvent?.id).toBe(originalEvent.id);
+      expect(updatedEvent?.organizerId).toBe(originalEvent.organizerId);
+      expect(updatedEvent?.createdAt).toEqual(originalEvent.createdAt);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("supports lifecycle status update from published to cancelled", async () => {
+    const repository = CreateInMemoryEventRepository() as typeof CreateInMemoryEventRepository extends () => infer R
+      ? R & {
+          updateStatusById: (
+            id: string,
+            status: Event["status"],
+          ) => Promise<Event | undefined>;
+        }
+      : never;
+
+    const originalEvent = buildEvent({ status: "published" });
+    await repository.save(originalEvent);
+
+    const updatedEvent = await repository.updateStatusById(
+      originalEvent.id,
+      "cancelled",
+    );
+
+    expect(updatedEvent).toBeDefined();
+    expect(updatedEvent?.status).toBe("cancelled");
+
+    const storedEvent = await repository.findById(originalEvent.id);
+    expect(storedEvent?.status).toBe("cancelled");
+  });
+
+  it("returns undefined when lifecycle status update targets missing event", async () => {
+    const repository = CreateInMemoryEventRepository() as typeof CreateInMemoryEventRepository extends () => infer R
+      ? R & {
+          updateStatusById: (
+            id: string,
+            status: Event["status"],
+          ) => Promise<Event | undefined>;
+        }
+      : never;
+
+    const updatedEvent = await repository.updateStatusById(
+      "missing-event",
+      "published",
+    );
+
+    expect(updatedEvent).toBeUndefined();
+  });
 });

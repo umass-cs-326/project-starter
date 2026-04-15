@@ -1,4 +1,4 @@
-import type { Event } from "../types/event";
+import type { Event, EventStatus } from "../types/event";
 
 export type EventUpdateInput = Pick<
   Event,
@@ -10,6 +10,7 @@ export interface IEventRepository {
   findByOrganizerId(organizerId: string): Promise<Event[]>;
   save(event: Event): Promise<Event>;
   updateById(id: string, updates: EventUpdateInput): Promise<Event | undefined>;
+  updateStatusById(id: string, status: EventStatus): Promise<Event | undefined>;
   findAll(): Promise<Event[]>;
 }
 
@@ -46,6 +47,23 @@ class InMemoryEventRepository implements IEventRepository {
       category: updates.category,
       startDatetime: updates.startDatetime,
       endDatetime: updates.endDatetime,
+      updatedAt: new Date(),
+    };
+
+    this.events.set(id, updatedEvent);
+    return updatedEvent;
+  }
+
+  async updateStatusById(id: string, status: EventStatus): Promise<Event | undefined> {
+    const existingEvent = this.events.get(id);
+
+    if (!existingEvent) {
+      return undefined;
+    }
+
+    const updatedEvent: Event = {
+      ...existingEvent,
+      status,
       updatedAt: new Date(),
     };
 
