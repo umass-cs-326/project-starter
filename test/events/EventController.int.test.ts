@@ -216,3 +216,41 @@ describe("Event lifecycle HTTP flow", () => {
     expect(cancelCalls[0].session.authenticatedUser?.role).toBe("staff");
   });
 });
+
+describe("Event lifecycle UI flow", () => {
+  it("renders lifecycle controls on the authenticated home page", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent.get("/home");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("Lifecycle Actions");
+    expect(response.text).toContain("Publish Event");
+    expect(response.text).toContain("Cancel Event");
+    expect(response.text).toContain("Expected Lifecycle Errors");
+    expect(response.text).toContain("lifecycleEventId");
+    expect(response.text).toContain("/publish");
+    expect(response.text).toContain("/cancel");
+  });
+
+  it("shows lifecycle error feedback when publishing a missing event", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent.post("/events/missing-event/publish");
+
+    expect(response.status).toBe(404);
+    expect(response.text).toContain("Event ID does not exist.");
+  });
+});
