@@ -151,6 +151,26 @@ class EventService implements IEventService {
     );
   }
 
+  private getEditStateError(event: Event): EventLifecycleError | null {
+    if (event.status === "draft" || event.status === "published") {
+      return null;
+    }
+
+    if (event.status === "cancelled") {
+      return InvalidEventStateTransitionError(
+        "Cancelled events cannot be edited.",
+      );
+    }
+
+    if (event.status === "past") {
+      return InvalidEventStateTransitionError(
+        "Past events cannot be edited.",
+      );
+    }
+
+    return InvalidEventStateTransitionError("Event is not in an editable state.");
+  }
+
   private async transitionEvent(
     eventId: string,
     actor: ActingUser,
