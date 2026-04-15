@@ -51,6 +51,49 @@
   </div>
 </section>
 
+<section class="max-w-3xl mt-5 p-6 border border-slate-200 rounded-2xl bg-white shadow-lg" x-data="{ eventId: '' }">
+  <div class="mb-4">
+    <h2 class="text-xl font-semibold mb-2">Lifecycle Actions</h2>
+    <p class="text-slate-500">
+      Publish or cancel an event by ID using the new Feature 5 routes.
+    </p>
+  </div>
+
+  <label for="lifecycleEventId" class="text-sm font-medium">Event ID</label>
+  <input
+    id="lifecycleEventId"
+    name="eventId"
+    type="text"
+    x-model.trim="eventId"
+    placeholder="Paste event id (for example, from logs)"
+    class="mt-1 w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:outline-2 focus:outline-blue-500/20 focus:border-blue-500"
+  />
+
+  <div class="mt-4 flex items-center gap-3 flex-wrap">
+    <form method="post" x-bind:action="eventId ? `/events/${encodeURIComponent(eventId)}/publish` : '/events/new'" class="m-0">
+      <button
+        type="submit"
+        x-bind:disabled="!eventId"
+        x-bind:class="eventId ? 'hover:bg-emerald-700' : 'opacity-60 cursor-not-allowed'"
+        class="px-4 py-2.5 rounded-lg bg-emerald-600 text-white font-medium"
+      >
+        Publish Event
+      </button>
+    </form>
+
+    <form method="post" x-bind:action="eventId ? `/events/${encodeURIComponent(eventId)}/cancel` : '/events/new'" class="m-0">
+      <button
+        type="submit"
+        x-bind:disabled="!eventId"
+        x-bind:class="eventId ? 'hover:bg-rose-700' : 'opacity-60 cursor-not-allowed'"
+        class="px-4 py-2.5 rounded-lg bg-rose-600 text-white font-medium"
+      >
+        Cancel Event
+      </button>
+    </form>
+  </div>
+</section>
+
 <section class="max-w-3xl mt-5 p-6 border border-slate-200 rounded-2xl bg-white shadow-lg" x-data="{ open: false }">
   <button
     @click="open = !open"
