@@ -3,7 +3,7 @@ import type { IAppBrowserSession } from "../session/AppSession";
 import type { ILoggingService } from "../service/LoggingService";
 import type { ActingUser, CreateEventInput, IEventService } from "./EventService";
 import type { EventError, EventLifecycleError } from "./errors";
-import type { Event } from "../types/event";
+import type { Event, EventListTimeframe } from "../types/event";
 
 export interface EventFormValues {
   title: string;
@@ -15,6 +15,11 @@ export interface EventFormValues {
 }
 
 export interface IEventController {
+  showEventList(
+    res: Response,
+    query: { category?: string; timeframe?: string },
+    session: IAppBrowserSession,
+  ): Promise<void>;
   showEventDetail(
     res: Response,
     eventId: string,
@@ -100,6 +105,21 @@ class EventController implements IEventController {
     return {
       userId: authenticatedUser.userId,
       role,
+    };
+  }
+
+  private normalizeListQuery(query: { category?: string; timeframe?: string }): {
+    category: string;
+    timeframe: EventListTimeframe;
+  } {
+    const category = typeof query.category === "string" ? query.category : "";
+    const timeframe = query.timeframe === "week" || query.timeframe === "weekend"
+      ? query.timeframe
+      : "all";
+
+    return {
+      category,
+      timeframe,
     };
   }
 
@@ -221,6 +241,42 @@ class EventController implements IEventController {
       formValues,
       pageError,
       session,
+    });
+  }
+
+  async showEventList(
+    res: Response,
+    query: { category?: string; timeframe?: string },
+    session: IAppBrowserSession,
+  ): Promise<void> {
+    const normalizedQuery = this.normalizeListQuery(query);
+    const result = await this.service.listPublishedEvents(normalizedQuery);
+
+    if (result.ok === false) {
+      this.logger.error("Load published event list failed.");
+      res.status(500).render("partials/error", {
+        message: "Unable to load events.",
+        layout: false,
+      });
+      return;
+    }
+
+    const isHtmxRequest = res.req?.get("HX-Request") === "true";
+
+    if (isHtmxRequest) {
+      res.render("events/partials/list", {
+        layout: false,
+        events: result.value.events,
+      });
+      return;
+    }
+
+    res.render("events/index", {
+      session,
+      pageError: null,
+      events: result.value.events,
+      filters: result.value.filters,
+      availableCategories: result.value.availableCategories,
     });
   }
 

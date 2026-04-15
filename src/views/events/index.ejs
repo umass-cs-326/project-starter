@@ -1,0 +1,62 @@
+<section class="mb-5 p-6 border border-slate-200 rounded-2xl bg-gradient-to-b from-white to-slate-50 shadow-lg">
+  <h1 class="text-3xl font-bold text-slate-900 mb-3">Browse Events</h1>
+  <p class="text-slate-500">
+    Filter published upcoming events by category or timeframe.
+  </p>
+</section>
+
+<% if (pageError) { %>
+  <%- include("../partials/error", { message: pageError }) %>
+<% } %>
+
+<section class="max-w-5xl p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
+  <form
+    method="get"
+    action="/events"
+    hx-get="/events"
+    hx-target="#event-list-results"
+    hx-trigger="change"
+    hx-push-url="true"
+    class="grid gap-4 md:grid-cols-3 items-end"
+  >
+    <div>
+      <label for="category" class="text-sm font-medium">Category</label>
+      <select
+        id="category"
+        name="category"
+        class="mt-1 w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white"
+      >
+        <option value="" <%= filters.category === "" ? "selected" : "" %>>All categories</option>
+        <% for (const category of availableCategories) { %>
+          <option value="<%= category %>" <%= filters.category === category ? "selected" : "" %>><%= category %></option>
+        <% } %>
+      </select>
+    </div>
+
+    <div>
+      <label for="timeframe" class="text-sm font-medium">Timeframe</label>
+      <select
+        id="timeframe"
+        name="timeframe"
+        class="mt-1 w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white"
+      >
+        <option value="all" <%= filters.timeframe === "all" ? "selected" : "" %>>All upcoming</option>
+        <option value="week" <%= filters.timeframe === "week" ? "selected" : "" %>>This week</option>
+        <option value="weekend" <%= filters.timeframe === "weekend" ? "selected" : "" %>>This weekend</option>
+      </select>
+    </div>
+
+    <div class="flex gap-3 items-center">
+      <button
+        type="submit"
+        class="px-4 py-2.5 rounded-lg bg-blue-600 text-white font-medium cursor-pointer hover:bg-blue-700"
+      >
+        Apply Filters
+      </button>
+    </div>
+  </form>
+</section>
+
+<section id="event-list-results" class="mt-5">
+  <%- include("partials/list", { events }) %>
+</section>
