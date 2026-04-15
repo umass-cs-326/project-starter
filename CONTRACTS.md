@@ -113,8 +113,6 @@ Named Errors (`ok: false` error):
 * `NotFoundError`: Event ID does not exist.
 * `ForbiddenError`: Requester is not the owner of this event.
 
-## Sprint 1 Planned Feature Contracts
-
 ### Feature 3: Event Editing
 
 Method Signature:
