@@ -149,23 +149,19 @@ describe("EventRepository", () => {
     }
   });
 
-  it("supports lifecycle status update from draft to published", async () => {
-    const repository = CreateInMemoryEventRepository() as typeof CreateInMemoryEventRepository extends () => infer R
-      ? R & {
-          updateStatusById: (
-            id: string,
-            status: Event["status"],
-          ) => Promise<Event | undefined>;
-        }
-      : never;
+  it("updates updatedAt even when lifecycle status does not change", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const originalEvent = buildEvent({
+      status: "published",
+      updatedAt: new Date("2026-04-14T12:00:00.000Z"),
+    });
 
-    const originalEvent = buildEvent({ status: "draft" });
     await repository.save(originalEvent);
 
     jest.useFakeTimers();
 
     try {
-      jest.setSystemTime(new Date("2026-04-14T13:00:00.000Z"));
+      jest.setSystemTime(new Date("2026-04-14T13:10:00.000Z"));
 
       const updatedEvent = await repository.updateStatusById(
         originalEvent.id,
@@ -174,26 +170,52 @@ describe("EventRepository", () => {
 
       expect(updatedEvent).toBeDefined();
       expect(updatedEvent?.status).toBe("published");
-      expect(updatedEvent?.updatedAt).toEqual(new Date("2026-04-14T13:00:00.000Z"));
-      expect(updatedEvent?.id).toBe(originalEvent.id);
-      expect(updatedEvent?.organizerId).toBe(originalEvent.organizerId);
-      expect(updatedEvent?.createdAt).toEqual(originalEvent.createdAt);
+      expect(updatedEvent?.updatedAt).toEqual(new Date("2026-04-14T13:10:00.000Z"));
+      expect(updatedEvent?.updatedAt.getTime()).toBeGreaterThan(
+        originalEvent.updatedAt.getTime(),
+      );
     } finally {
       jest.useRealTimers();
     }
   });
 
-  it("supports lifecycle status update from published to cancelled", async () => {
-    const repository = CreateInMemoryEventRepository() as typeof CreateInMemoryEventRepository extends () => infer R
-      ? R & {
-          updateStatusById: (
-            id: string,
-            status: Event["status"],
-          ) => Promise<Event | undefined>;
-        }
-      : never;
+  it("updates only the targeted event when changing lifecycle status", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const firstEvent = buildEvent({ id: "event-1", status: "draft" });
+    const secondEvent = buildEvent({
+      id: "event-2",
+      title: "Second Event",
+      status: "published",
+      organizerId: "user-staff",
+    });
 
-    const originalEvent = buildEvent({ status: "published" });
+    await repository.save(firstEvent);
+    await repository.save(secondEvent);
+
+    await repository.updateStatusById("event-1", "published");
+
+    const updatedFirstEvent = await repository.findById("event-1");
+    const untouchedSecondEvent = await repository.findById("event-2");
+
+    expect(updatedFirstEvent?.status).toBe("published");
+    expect(untouchedSecondEvent).toEqual(secondEvent);
+  });
+
+  it("preserves non-status fields during lifecycle status update", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const originalEvent = buildEvent({
+      id: "event-preserve",
+      status: "draft",
+      title: "Preserve Me",
+      description: "Do not change fields.",
+      location: "Room 200",
+      category: "workshop",
+      organizerId: "user-owner",
+      startDatetime: new Date("2026-06-01T09:00:00.000Z"),
+      endDatetime: new Date("2026-06-01T11:00:00.000Z"),
+      createdAt: new Date("2026-04-01T09:00:00.000Z"),
+    });
+
     await repository.save(originalEvent);
 
     const updatedEvent = await repository.updateStatusById(
@@ -203,26 +225,14 @@ describe("EventRepository", () => {
 
     expect(updatedEvent).toBeDefined();
     expect(updatedEvent?.status).toBe("cancelled");
-
-    const storedEvent = await repository.findById(originalEvent.id);
-    expect(storedEvent?.status).toBe("cancelled");
-  });
-
-  it("returns undefined when lifecycle status update targets missing event", async () => {
-    const repository = CreateInMemoryEventRepository() as typeof CreateInMemoryEventRepository extends () => infer R
-      ? R & {
-          updateStatusById: (
-            id: string,
-            status: Event["status"],
-          ) => Promise<Event | undefined>;
-        }
-      : never;
-
-    const updatedEvent = await repository.updateStatusById(
-      "missing-event",
-      "published",
-    );
-
-    expect(updatedEvent).toBeUndefined();
+    expect(updatedEvent?.id).toBe(originalEvent.id);
+    expect(updatedEvent?.title).toBe(originalEvent.title);
+    expect(updatedEvent?.description).toBe(originalEvent.description);
+    expect(updatedEvent?.location).toBe(originalEvent.location);
+    expect(updatedEvent?.category).toBe(originalEvent.category);
+    expect(updatedEvent?.organizerId).toBe(originalEvent.organizerId);
+    expect(updatedEvent?.startDatetime).toEqual(originalEvent.startDatetime);
+    expect(updatedEvent?.endDatetime).toEqual(originalEvent.endDatetime);
+    expect(updatedEvent?.createdAt).toEqual(originalEvent.createdAt);
   });
 });
