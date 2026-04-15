@@ -18,9 +18,13 @@ function buildEvent(overrides: Partial<Event> = {}): Event {
   };
 }
 
+function createRepository() {
+  return CreateInMemoryEventRepository();
+}
+
 describe("EventRepository", () => {
   it("saves events and returns only those owned by the organizer", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
 
     const organizerEvent = buildEvent();
     const otherOrganizerEvent = buildEvent({
@@ -39,7 +43,7 @@ describe("EventRepository", () => {
   });
 
   it("updates an existing event by id and preserves immutable fields", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
     const originalEvent = buildEvent();
 
     await repository.save(originalEvent);
@@ -78,7 +82,7 @@ describe("EventRepository", () => {
   });
 
   it("returns undefined when updating a missing event", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
 
     const updatedEvent = await repository.updateById("missing-event", {
       title: "Missing Event",
@@ -93,7 +97,7 @@ describe("EventRepository", () => {
   });
 
   it("does not allow immutable fields to be overwritten during update", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
     const originalEvent = buildEvent();
 
     await repository.save(originalEvent);
@@ -121,7 +125,7 @@ describe("EventRepository", () => {
   });
 
   it("sets updatedAt to a later timestamp when an event is updated", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
     const originalEvent = buildEvent();
 
     await repository.save(originalEvent);
@@ -147,5 +151,103 @@ describe("EventRepository", () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it("updates updatedAt even when lifecycle status does not change", async () => {
+    const repository = createRepository();
+    const originalEvent = buildEvent({
+      status: "published",
+      updatedAt: new Date("2026-04-14T12:00:00.000Z"),
+    });
+
+    await repository.save(originalEvent);
+
+    jest.useFakeTimers();
+
+    try {
+      jest.setSystemTime(new Date("2026-04-14T13:10:00.000Z"));
+
+      const updatedEvent = await repository.updateStatusById(
+        originalEvent.id,
+        "published",
+      );
+
+      expect(updatedEvent).toBeDefined();
+      expect(updatedEvent?.status).toBe("published");
+      expect(updatedEvent?.updatedAt).toEqual(new Date("2026-04-14T13:10:00.000Z"));
+      expect(updatedEvent?.updatedAt.getTime()).toBeGreaterThan(
+        originalEvent.updatedAt.getTime(),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("updates only the targeted event when changing lifecycle status", async () => {
+    const repository = createRepository();
+    const firstEvent = buildEvent({ id: "event-1", status: "draft" });
+    const secondEvent = buildEvent({
+      id: "event-2",
+      title: "Second Event",
+      status: "published",
+      organizerId: "user-staff",
+    });
+
+    await repository.save(firstEvent);
+    await repository.save(secondEvent);
+
+    await repository.updateStatusById("event-1", "published");
+
+    const updatedFirstEvent = await repository.findById("event-1");
+    const untouchedSecondEvent = await repository.findById("event-2");
+
+    expect(updatedFirstEvent?.status).toBe("published");
+    expect(untouchedSecondEvent).toEqual(secondEvent);
+  });
+
+  it("preserves non-status fields during lifecycle status update", async () => {
+    const repository = createRepository();
+    const originalEvent = buildEvent({
+      id: "event-preserve",
+      status: "draft",
+      title: "Preserve Me",
+      description: "Do not change fields.",
+      location: "Room 200",
+      category: "workshop",
+      organizerId: "user-owner",
+      startDatetime: new Date("2026-06-01T09:00:00.000Z"),
+      endDatetime: new Date("2026-06-01T11:00:00.000Z"),
+      createdAt: new Date("2026-04-01T09:00:00.000Z"),
+    });
+
+    await repository.save(originalEvent);
+
+    const updatedEvent = await repository.updateStatusById(
+      originalEvent.id,
+      "cancelled",
+    );
+
+    expect(updatedEvent).toBeDefined();
+    expect(updatedEvent?.status).toBe("cancelled");
+    expect(updatedEvent?.id).toBe(originalEvent.id);
+    expect(updatedEvent?.title).toBe(originalEvent.title);
+    expect(updatedEvent?.description).toBe(originalEvent.description);
+    expect(updatedEvent?.location).toBe(originalEvent.location);
+    expect(updatedEvent?.category).toBe(originalEvent.category);
+    expect(updatedEvent?.organizerId).toBe(originalEvent.organizerId);
+    expect(updatedEvent?.startDatetime).toEqual(originalEvent.startDatetime);
+    expect(updatedEvent?.endDatetime).toEqual(originalEvent.endDatetime);
+    expect(updatedEvent?.createdAt).toEqual(originalEvent.createdAt);
+  });
+
+  it("returns undefined when lifecycle status update targets a missing event", async () => {
+    const repository = createRepository();
+
+    const updatedEvent = await repository.updateStatusById(
+      "missing-event",
+      "published",
+    );
+
+    expect(updatedEvent).toBeUndefined();
   });
 });
