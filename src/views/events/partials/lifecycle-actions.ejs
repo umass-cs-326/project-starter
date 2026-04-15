@@ -1,0 +1,31 @@
+<section class="max-w-3xl mt-5 p-6 border border-slate-200 rounded-2xl bg-white shadow-lg" x-data="{ eventId: '' }">
+  <div class="mb-4">
+    <h2 class="text-xl font-semibold mb-2">Open Event by ID</h2>
+    <p class="text-slate-500">
+      Keep ID lookup, then manage publish/cancel directly from the event detail page.
+    </p>
+  </div>
+
+  <label for="lifecycleEventId" class="text-sm font-medium">Event ID</label>
+  <input
+    id="lifecycleEventId"
+    name="eventId"
+    type="text"
+    x-model.trim="eventId"
+    placeholder="Paste event id (for example, from logs)"
+    class="mt-1 w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:outline-2 focus:outline-blue-500/20 focus:border-blue-500"
+  />
+
+  <div class="mt-4 flex items-center gap-3 flex-wrap">
+    <form method="get" x-bind:action="eventId ? `/events/${encodeURIComponent(eventId)}` : '/home'" class="m-0">
+      <button
+        type="submit"
+        x-bind:disabled="!eventId"
+        x-bind:class="eventId ? 'hover:bg-blue-700' : 'opacity-60 cursor-not-allowed'"
+        class="px-4 py-2.5 rounded-lg bg-blue-600 text-white font-medium"
+      >
+        View Event Details
+      </button>
+    </form>
+  </div>
+</section>

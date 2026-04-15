@@ -1,5 +1,96 @@
 import request from "supertest";
+import type { IAuthController } from "../../src/auth/AuthController";
+import type { IAuthenticatedUser, UserRole } from "../../src/auth/User";
+import { CreateApp } from "../../src/app";
+import type { IAppBrowserSession, AppSessionStore } from "../../src/session/AppSession";
+import type { IEventController } from "../../src/events/EventController";
+import { signInAuthenticatedUser } from "../../src/session/AppSession";
+import type { ILoggingService } from "../../src/service/LoggingService";
 import { createComposedApp } from "../../src/composition";
+
+function createNoopLogger(): ILoggingService {
+  return {
+    info: () => undefined,
+    warn: () => undefined,
+    error: () => undefined,
+  };
+}
+
+function createLifecycleTestApp() {
+  const detailCalls: Array<{ eventId: string; session: IAppBrowserSession }> = [];
+  const publishCalls: Array<{ eventId: string; session: IAppBrowserSession }> = [];
+  const cancelCalls: Array<{ eventId: string; session: IAppBrowserSession }> = [];
+
+  const fakeUser = (role: UserRole): IAuthenticatedUser => ({
+    id: `${role}-user`,
+    email: `${role}@app.test`,
+    displayName: `${role} user`,
+    role,
+  });
+
+  const authController: IAuthController = {
+    async showLogin(res, session) {
+      res.render("auth/login", { pageError: null, session });
+    },
+    async showAdminUsers(res, session) {
+      res.render("auth/users", { pageError: null, session, users: [] });
+    },
+    async loginFromForm(res, email, _password, store: AppSessionStore) {
+      const role: UserRole = email === "admin@app.test" ? "admin" : "staff";
+      signInAuthenticatedUser(store, fakeUser(role));
+      res.redirect("/");
+    },
+    async logoutFromForm(res, store: AppSessionStore) {
+      store.app = store.app ?? undefined;
+      res.redirect("/login");
+    },
+    async createUserFromForm(res) {
+      res.redirect("/admin/users");
+    },
+    async deleteUserFromForm(res) {
+      res.redirect("/admin/users");
+    },
+  };
+
+  const eventController: IEventController = {
+    async showEventDetail(res, eventId, session) {
+      detailCalls.push({ eventId, session });
+      res.status(200).send(`event-detail:${eventId}`);
+    },
+    async showCreateEventForm(res, session) {
+      res.render("events/new", {
+        formValues: {
+          title: "",
+          description: "",
+          location: "",
+          category: "",
+          startDatetime: "",
+          endDatetime: "",
+        },
+        pageError: null,
+        session,
+      });
+    },
+    async createEventFromForm(res) {
+      res.redirect("/home");
+    },
+    async publishEventFromRequest(res, eventId, session) {
+      publishCalls.push({ eventId, session });
+      res.redirect("/home");
+    },
+    async cancelEventFromRequest(res, eventId, session) {
+      cancelCalls.push({ eventId, session });
+      res.redirect("/home");
+    },
+  };
+
+  return {
+    app: CreateApp(authController, eventController, createNoopLogger()).getExpressApp(),
+    detailCalls,
+    publishCalls,
+    cancelCalls,
+  };
+}
 
 describe("Event creation HTTP flow", () => {
   it("redirects unauthenticated users away from the new event page", async () => {
@@ -79,5 +170,108 @@ describe("Event creation HTTP flow", () => {
 
     const homeResponse = await agent.get("/home");
     expect(homeResponse.text).toContain("Create Event");
+  });
+});
+
+describe("Event lifecycle HTTP flow", () => {
+  it("forwards authenticated event detail requests to the event controller", async () => {
+    const { app, detailCalls } = createLifecycleTestApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent.get("/events/event-1");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("event-detail:event-1");
+    expect(detailCalls).toHaveLength(1);
+    expect(detailCalls[0].eventId).toBe("event-1");
+    expect(detailCalls[0].session.authenticatedUser?.userId).toBe("staff-user");
+  });
+
+  it("blocks unauthenticated publish requests", async () => {
+    const { app, publishCalls } = createLifecycleTestApp();
+
+    const response = await request(app).post("/events/event-1/publish");
+
+    expect(response.status).toBe(401);
+    expect(response.text).toContain("Please log in to continue.");
+    expect(publishCalls).toHaveLength(0);
+  });
+
+  it("forwards authenticated publish requests to the event controller", async () => {
+    const { app, publishCalls } = createLifecycleTestApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent.post("/events/event-1/publish");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/home");
+    expect(publishCalls).toHaveLength(1);
+    expect(publishCalls[0].eventId).toBe("event-1");
+    expect(publishCalls[0].session.authenticatedUser?.userId).toBe("admin-user");
+    expect(publishCalls[0].session.authenticatedUser?.role).toBe("admin");
+  });
+
+  it("forwards authenticated cancel requests to the event controller", async () => {
+    const { app, cancelCalls } = createLifecycleTestApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent.post("/events/event-2/cancel");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/home");
+    expect(cancelCalls).toHaveLength(1);
+    expect(cancelCalls[0].eventId).toBe("event-2");
+    expect(cancelCalls[0].session.authenticatedUser?.userId).toBe("staff-user");
+    expect(cancelCalls[0].session.authenticatedUser?.role).toBe("staff");
+  });
+});
+
+describe("Event lifecycle UI flow", () => {
+  it("renders event lookup controls on the authenticated home page", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent.get("/home");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("Open Event by ID");
+    expect(response.text).toContain("View Event Details");
+    expect(response.text).toContain("lifecycleEventId");
+    expect(response.text).toContain("/events/");
+  });
+
+  it("shows lifecycle error feedback when publishing a missing event", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent.post("/events/missing-event/publish");
+
+    expect(response.status).toBe(404);
+    expect(response.text).toContain("Event ID does not exist.");
   });
 });

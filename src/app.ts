@@ -280,6 +280,21 @@ class ExpressApp implements IApp {
       }),
     );
 
+    this.app.get(
+      "/events/:id",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        await this.eventController.showEventDetail(
+          res,
+          typeof req.params.id === "string" ? req.params.id : "",
+          touchAppSession(sessionStore(req)),
+        );
+      }),
+    );
+
     this.app.post(
       "/events",
       asyncHandler(async (req, res) => {
@@ -311,6 +326,38 @@ class ExpressApp implements IApp {
           },
           currentUser.userId,
           touchAppSession(sessionStore(req)),
+        );
+      }),
+    );
+
+    this.app.post(
+      "/events/:id/publish",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const browserSession = touchAppSession(sessionStore(req));
+        await this.eventController.publishEventFromRequest(
+          res,
+          typeof req.params.id === "string" ? req.params.id : "",
+          browserSession,
+        );
+      }),
+    );
+
+    this.app.post(
+      "/events/:id/cancel",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const browserSession = touchAppSession(sessionStore(req));
+        await this.eventController.cancelEventFromRequest(
+          res,
+          typeof req.params.id === "string" ? req.params.id : "",
+          browserSession,
         );
       }),
     );

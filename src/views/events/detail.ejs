@@ -1,0 +1,48 @@
+<section class="max-w-4xl p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
+  <div class="flex items-center justify-between gap-3 flex-wrap">
+    <h1 class="text-3xl font-bold text-slate-900 mb-0"><%= event.title %></h1>
+    <span class="px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide <%= event.status === 'draft' ? 'bg-amber-100 text-amber-800' : event.status === 'published' ? 'bg-emerald-100 text-emerald-800' : event.status === 'cancelled' ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700' %>">
+      <%= event.status %>
+    </span>
+  </div>
+
+  <p class="text-slate-600 mt-4 mb-0"><%= event.description %></p>
+
+  <dl class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+      <dt class="font-semibold text-slate-700">Event ID</dt>
+      <dd class="text-slate-600 break-all"><%= event.id %></dd>
+    </div>
+    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+      <dt class="font-semibold text-slate-700">Category</dt>
+      <dd class="text-slate-600"><%= event.category %></dd>
+    </div>
+    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+      <dt class="font-semibold text-slate-700">Location</dt>
+      <dd class="text-slate-600"><%= event.location %></dd>
+    </div>
+    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+      <dt class="font-semibold text-slate-700">Organizer ID</dt>
+      <dd class="text-slate-600 break-all"><%= event.organizerId %></dd>
+    </div>
+    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+      <dt class="font-semibold text-slate-700">Start</dt>
+      <dd class="text-slate-600"><%= event.startDatetime.toLocaleString() %></dd>
+    </div>
+    <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+      <dt class="font-semibold text-slate-700">End</dt>
+      <dd class="text-slate-600"><%= event.endDatetime.toLocaleString() %></dd>
+    </div>
+  </dl>
+</section>
+
+<% if (pageError) { %>
+  <%- include("partials/error", { message: pageError }) %>
+<% } %>
+
+<%- include("partials/lifecycle-panel", {
+  event,
+  session,
+  lifecycleError: pageError,
+  lifecycleSuccess: null,
+}) %>
