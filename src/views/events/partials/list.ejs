@@ -1,0 +1,38 @@
+<% if (events.length === 0) { %>
+  <section class="max-w-5xl p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
+    <h2 class="text-xl font-semibold mb-2">No matching events</h2>
+    <p class="text-slate-500">Try a different category or timeframe.</p>
+  </section>
+<% } else { %>
+  <div class="grid gap-4">
+    <% for (const event of events) { %>
+      <article class="max-w-5xl p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <h2 class="text-xl font-semibold mb-0">
+            <a href="/events/<%= encodeURIComponent(event.id) %>" class="text-slate-900 no-underline hover:underline">
+              <%= event.title %>
+            </a>
+          </h2>
+          <span class="px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-emerald-100 text-emerald-800">
+            <%= event.status %>
+          </span>
+        </div>
+        <p class="text-slate-600 mt-3 mb-4"><%= event.description %></p>
+        <dl class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+          <div>
+            <dt class="font-semibold text-slate-700">Category</dt>
+            <dd class="text-slate-600"><%= event.category %></dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-slate-700">When</dt>
+            <dd class="text-slate-600"><%= event.startDatetime.toLocaleString() %></dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-slate-700">Where</dt>
+            <dd class="text-slate-600"><%= event.location %></dd>
+          </div>
+        </dl>
+      </article>
+    <% } %>
+  </div>
+<% } %>
