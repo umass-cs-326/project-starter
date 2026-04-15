@@ -20,6 +20,213 @@ function buildEvent(overrides: Partial<Event> = {}): Event {
 }
 
 describe("EventService", () => {
+  it("lists only published upcoming events and derives sorted categories", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "published-social",
+        title: "Published Social",
+        status: "published",
+        category: "social",
+        startDatetime: new Date("2026-04-16T18:00:00.000Z"),
+        endDatetime: new Date("2026-04-16T20:00:00.000Z"),
+      }),
+    );
+    await repository.save(
+      buildEvent({
+        id: "published-academic",
+        title: "Published Academic",
+        status: "published",
+        category: "academic",
+        startDatetime: new Date("2026-04-18T18:00:00.000Z"),
+        endDatetime: new Date("2026-04-18T20:00:00.000Z"),
+      }),
+    );
+    await repository.save(
+      buildEvent({
+        id: "draft-social",
+        title: "Draft Social",
+        status: "draft",
+        category: "social",
+        startDatetime: new Date("2026-04-17T18:00:00.000Z"),
+        endDatetime: new Date("2026-04-17T20:00:00.000Z"),
+      }),
+    );
+    await repository.save(
+      buildEvent({
+        id: "past-published",
+        title: "Past Published",
+        status: "published",
+        category: "career",
+        startDatetime: new Date("2026-04-10T18:00:00.000Z"),
+        endDatetime: new Date("2026-04-10T20:00:00.000Z"),
+      }),
+    );
+
+    const result = await service.listPublishedEvents(
+      { category: "", timeframe: "all" },
+      new Date("2026-04-15T12:00:00.000Z"),
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.events.map((event) => event.id)).toEqual([
+        "published-social",
+        "published-academic",
+      ]);
+      expect(result.value.availableCategories).toEqual(["academic", "social"]);
+      expect(result.value.filters).toEqual({
+        category: "",
+        timeframe: "all",
+      });
+    }
+  });
+
+  it("filters published events by exact category", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "social-event",
+        status: "published",
+        category: "social",
+        startDatetime: new Date("2026-04-16T18:00:00.000Z"),
+        endDatetime: new Date("2026-04-16T20:00:00.000Z"),
+      }),
+    );
+    await repository.save(
+      buildEvent({
+        id: "career-event",
+        status: "published",
+        category: "career",
+        startDatetime: new Date("2026-04-16T21:00:00.000Z"),
+        endDatetime: new Date("2026-04-16T22:00:00.000Z"),
+      }),
+    );
+
+    const result = await service.listPublishedEvents(
+      { category: "career", timeframe: "all" },
+      new Date("2026-04-15T12:00:00.000Z"),
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.events.map((event) => event.id)).toEqual(["career-event"]);
+      expect(result.value.filters.category).toBe("career");
+    }
+  });
+
+  it("filters published events to the next 7 days for the week timeframe", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "in-week",
+        status: "published",
+        startDatetime: new Date("2026-04-16T18:00:00.000Z"),
+        endDatetime: new Date("2026-04-16T20:00:00.000Z"),
+      }),
+    );
+    await repository.save(
+      buildEvent({
+        id: "after-week",
+        status: "published",
+        startDatetime: new Date("2026-04-24T18:00:00.000Z"),
+        endDatetime: new Date("2026-04-24T20:00:00.000Z"),
+      }),
+    );
+
+    const result = await service.listPublishedEvents(
+      { category: "", timeframe: "week" },
+      new Date("2026-04-15T12:00:00.000Z"),
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.events.map((event) => event.id)).toEqual(["in-week"]);
+    }
+  });
+
+  it("filters published events to the upcoming weekend window", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "friday-event",
+        status: "published",
+        startDatetime: new Date("2026-04-17T20:00:00.000Z"),
+        endDatetime: new Date("2026-04-17T22:00:00.000Z"),
+      }),
+    );
+    await repository.save(
+      buildEvent({
+        id: "saturday-event",
+        status: "published",
+        startDatetime: new Date("2026-04-18T16:00:00.000Z"),
+        endDatetime: new Date("2026-04-18T18:00:00.000Z"),
+      }),
+    );
+    await repository.save(
+      buildEvent({
+        id: "sunday-event",
+        status: "published",
+        startDatetime: new Date("2026-04-19T16:00:00.000Z"),
+        endDatetime: new Date("2026-04-19T18:00:00.000Z"),
+      }),
+    );
+    await repository.save(
+      buildEvent({
+        id: "monday-event",
+        status: "published",
+        startDatetime: new Date("2026-04-20T16:00:00.000Z"),
+        endDatetime: new Date("2026-04-20T18:00:00.000Z"),
+      }),
+    );
+
+    const result = await service.listPublishedEvents(
+      { category: "", timeframe: "weekend" },
+      new Date("2026-04-15T12:00:00.000Z"),
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.events.map((event) => event.id)).toEqual([
+        "saturday-event",
+        "sunday-event",
+      ]);
+    }
+  });
+
+  it("normalizes an unknown timeframe to all", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "published-event",
+        status: "published",
+        startDatetime: new Date("2026-04-16T18:00:00.000Z"),
+        endDatetime: new Date("2026-04-16T20:00:00.000Z"),
+      }),
+    );
+
+    const result = await service.listPublishedEvents(
+      { category: "", timeframe: "unknown" as "all" },
+      new Date("2026-04-15T12:00:00.000Z"),
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.filters.timeframe).toBe("all");
+      expect(result.value.events.map((event) => event.id)).toEqual(["published-event"]);
+    }
+  });
+
   it("rejects blank required fields before saving", async () => {
     const repository = CreateInMemoryEventRepository();
     const service = CreateEventService(repository);
