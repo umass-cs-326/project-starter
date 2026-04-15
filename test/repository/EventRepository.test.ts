@@ -18,9 +18,13 @@ function buildEvent(overrides: Partial<Event> = {}): Event {
   };
 }
 
+function createRepository() {
+  return CreateInMemoryEventRepository();
+}
+
 describe("EventRepository", () => {
   it("saves events and returns only those owned by the organizer", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
 
     const organizerEvent = buildEvent();
     const otherOrganizerEvent = buildEvent({
@@ -39,7 +43,7 @@ describe("EventRepository", () => {
   });
 
   it("updates an existing event by id and preserves immutable fields", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
     const originalEvent = buildEvent();
 
     await repository.save(originalEvent);
@@ -78,7 +82,7 @@ describe("EventRepository", () => {
   });
 
   it("returns undefined when updating a missing event", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
 
     const updatedEvent = await repository.updateById("missing-event", {
       title: "Missing Event",
@@ -93,7 +97,7 @@ describe("EventRepository", () => {
   });
 
   it("does not allow immutable fields to be overwritten during update", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
     const originalEvent = buildEvent();
 
     await repository.save(originalEvent);
@@ -121,7 +125,7 @@ describe("EventRepository", () => {
   });
 
   it("sets updatedAt to a later timestamp when an event is updated", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
     const originalEvent = buildEvent();
 
     await repository.save(originalEvent);
@@ -150,7 +154,7 @@ describe("EventRepository", () => {
   });
 
   it("updates updatedAt even when lifecycle status does not change", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
     const originalEvent = buildEvent({
       status: "published",
       updatedAt: new Date("2026-04-14T12:00:00.000Z"),
@@ -180,7 +184,7 @@ describe("EventRepository", () => {
   });
 
   it("updates only the targeted event when changing lifecycle status", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
     const firstEvent = buildEvent({ id: "event-1", status: "draft" });
     const secondEvent = buildEvent({
       id: "event-2",
@@ -202,7 +206,7 @@ describe("EventRepository", () => {
   });
 
   it("preserves non-status fields during lifecycle status update", async () => {
-    const repository = CreateInMemoryEventRepository();
+    const repository = createRepository();
     const originalEvent = buildEvent({
       id: "event-preserve",
       status: "draft",
