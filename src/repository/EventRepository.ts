@@ -40,7 +40,12 @@ class InMemoryEventRepository implements IEventRepository {
 
     const updatedEvent: Event = {
       ...existingEvent,
-      ...updates,
+      title: updates.title,
+      description: updates.description,
+      location: updates.location,
+      category: updates.category,
+      startDatetime: updates.startDatetime,
+      endDatetime: updates.endDatetime,
       updatedAt: new Date(),
     };
 
