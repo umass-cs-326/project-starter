@@ -20,6 +20,8 @@ export interface CreateEventInput {
   endDatetime: string;
 }
 
+export type EditEventInput = CreateEventInput;
+
 export interface ActingUser {
   userId: string;
   role: "member" | "organizer" | "admin";
@@ -34,6 +36,11 @@ export interface IEventService {
     input: CreateEventInput,
     organizerId: string,
   ): Promise<Result<Event, EventError>>;
+  editEvent(
+    eventId: string,
+    input: EditEventInput,
+    actor: ActingUser,
+  ): Promise<Result<Event, EventError | EventLifecycleError>>;
   publishEvent(
     eventId: string,
     actor: ActingUser,
@@ -207,6 +214,14 @@ class EventService implements IEventService {
 
     await this.events.save(event);
     return Ok(event);
+  }
+
+  async editEvent(
+    _eventId: string,
+    _input: EditEventInput,
+    _actor: ActingUser,
+  ): Promise<Result<Event, EventError | EventLifecycleError>> {
+    return Err(EventNotFoundError("Not implemented."));
   }
 
   async publishEvent(
