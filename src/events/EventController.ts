@@ -1,7 +1,7 @@
 import type { Response } from "express";
 import type { IAppBrowserSession } from "../session/AppSession";
 import type { ILoggingService } from "../service/LoggingService";
-import type { ActingUser, CreateEventInput, IEventService } from "./EventService";
+import type { ActingUser, CreateEventInput, EditEventInput, IEventService } from "./EventService";
 import type { EventError, EventLifecycleError } from "./errors";
 import type { Event, EventListTimeframe } from "../types/event";
 
@@ -45,6 +45,19 @@ export interface IEventController {
   cancelEventFromRequest(
     res: Response,
     eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void>;
+  showEditEventForm(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+    formValues?: EventFormValues,
+    pageError?: string | null,
+  ): Promise<void>;
+  editEventFromForm(
+    res: Response,
+    eventId: string,
+    input: EventFormValues,
     session: IAppBrowserSession,
   ): Promise<void>;
 }
@@ -350,6 +363,25 @@ class EventController implements IEventController {
     session: IAppBrowserSession,
   ): Promise<void> {
     await this.handleLifecycleAction(res, eventId, session, "cancel");
+  }
+
+  async showEditEventForm(
+    _res: Response,
+    _eventId: string,
+    _session: IAppBrowserSession,
+    _formValues?: EventFormValues,
+    _pageError?: string | null,
+  ): Promise<void> {
+    throw new Error("Not implemented.");
+  }
+
+  async editEventFromForm(
+    _res: Response,
+    _eventId: string,
+    _input: EventFormValues,
+    _session: IAppBrowserSession,
+  ): Promise<void> {
+    throw new Error("Not implemented.");
   }
 }
 
