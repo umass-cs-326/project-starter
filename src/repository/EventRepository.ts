@@ -32,8 +32,20 @@ class InMemoryEventRepository implements IEventRepository {
   }
 
   async updateById(id: string, updates: EventUpdateInput): Promise<Event | undefined> {
-    void updates;
-    return this.events.get(id);
+    const existingEvent = this.events.get(id);
+
+    if (!existingEvent) {
+      return undefined;
+    }
+
+    const updatedEvent: Event = {
+      ...existingEvent,
+      ...updates,
+      updatedAt: new Date(),
+    };
+
+    this.events.set(id, updatedEvent);
+    return updatedEvent;
   }
 
   async findAll(): Promise<Event[]> {
