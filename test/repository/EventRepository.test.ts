@@ -239,4 +239,15 @@ describe("EventRepository", () => {
     expect(updatedEvent?.endDatetime).toEqual(originalEvent.endDatetime);
     expect(updatedEvent?.createdAt).toEqual(originalEvent.createdAt);
   });
+
+  it("returns undefined when lifecycle status update targets a missing event", async () => {
+    const repository = createRepository();
+
+    const updatedEvent = await repository.updateStatusById(
+      "missing-event",
+      "published",
+    );
+
+    expect(updatedEvent).toBeUndefined();
+  });
 });
