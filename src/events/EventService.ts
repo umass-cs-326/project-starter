@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { Err, Ok, type Result } from "../lib/result";
 import type { IEventRepository } from "../repository/EventRepository";
 import type { Event } from "../types/event";
-import { ValidationError, type EventError } from "./errors";
+import {
+  InvalidEventStateTransitionError,
+  ValidationError,
+  type EventError,
+  type EventLifecycleError,
+} from "./errors";
 
 export interface CreateEventInput {
   title: string;
@@ -13,11 +18,24 @@ export interface CreateEventInput {
   endDatetime: string;
 }
 
+export interface ActingUser {
+  userId: string;
+  role: "member" | "organizer" | "admin";
+}
+
 export interface IEventService {
   createEvent(
     input: CreateEventInput,
     organizerId: string,
   ): Promise<Result<Event, EventError>>;
+  publishEvent(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, EventLifecycleError>>;
+  cancelEvent(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, EventLifecycleError>>;
 }
 
 class EventService implements IEventService {
@@ -82,6 +100,28 @@ class EventService implements IEventService {
 
     await this.events.save(event);
     return Ok(event);
+  }
+
+  async publishEvent(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, EventLifecycleError>> {
+    return Err(
+      InvalidEventStateTransitionError(
+        `Lifecycle publishing is not implemented yet for ${eventId} by ${actor.userId}.`,
+      ),
+    );
+  }
+
+  async cancelEvent(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, EventLifecycleError>> {
+    return Err(
+      InvalidEventStateTransitionError(
+        `Lifecycle cancellation is not implemented yet for ${eventId} by ${actor.userId}.`,
+      ),
+    );
   }
 }
 
