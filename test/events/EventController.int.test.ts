@@ -101,6 +101,12 @@ function createLifecycleTestApp() {
       cancelCalls.push({ eventId, session });
       res.redirect("/home");
     },
+    async showEditEventForm(res, eventId) {
+      res.status(200).send(`event-edit-form:${eventId}`);
+    },
+    async editEventFromForm(res, eventId) {
+      res.redirect(`/events/${eventId}`);
+    },
   };
 
   return {
