@@ -5,6 +5,9 @@ import { CreateInMemoryUserRepository } from "./auth/InMemoryUserRepository";
 import { CreatePasswordHasher } from "./auth/PasswordHasher";
 import { CreateApp } from "./app";
 import type { IApp } from "./contracts";
+import { CreateEventController } from "./events/EventController";
+import { CreateEventService } from "./events/EventService";
+import { CreateInMemoryEventRepository } from "./repository/EventRepository";
 import { CreateLoggingService } from "./service/LoggingService";
 import type { ILoggingService } from "./service/LoggingService";
 
@@ -17,6 +20,9 @@ export function createComposedApp(logger?: ILoggingService): IApp {
   const authService = CreateAuthService(authUsers, passwordHasher);
   const adminUserService = CreateAdminUserService(authUsers, passwordHasher);
   const authController = CreateAuthController(authService, adminUserService, resolvedLogger);
+  const eventRepository = CreateInMemoryEventRepository();
+  const eventService = CreateEventService(eventRepository, authUsers);
+  const eventController = CreateEventController(eventService, resolvedLogger);
 
-  return CreateApp(authController, resolvedLogger);
+  return CreateApp(authController, eventController, resolvedLogger);
 }
