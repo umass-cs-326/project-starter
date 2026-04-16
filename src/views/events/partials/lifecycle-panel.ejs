@@ -34,6 +34,15 @@
   </p>
 
   <div class="flex items-center gap-3 flex-wrap">
+    <% if (canManage && (event.status === 'draft' || event.status === 'published')) { %>
+      <a
+        href="/events/<%= encodeURIComponent(event.id) %>/edit"
+        class="px-4 py-2.5 rounded-lg bg-blue-600 text-white font-medium no-underline hover:bg-blue-700"
+      >
+        Edit Event
+      </a>
+    <% } %>
+
     <form method="post" action="/events/<%= encodeURIComponent(event.id) %>/publish" class="m-0">
       <button
         type="submit"
