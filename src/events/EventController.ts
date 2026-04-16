@@ -475,9 +475,9 @@ class EventController implements IEventController {
     }
 
     // Render the dashboard with the grouped data
-    res.render("events/partials/dashboard", {
+    res.render("/dashboard", {
       session,
-      dashboardData: eventsData.value, // { drafts, published, cancelled, past }
+      dashboard: eventsData.value, // { drafts, published, cancelled, past }
       isAdmin: actor.role === "admin"
     });
   }
