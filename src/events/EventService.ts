@@ -423,7 +423,7 @@ class EventService implements IEventService {
 
     try {
       const data = (actor.role === "admin") 
-      ? await this.events.getAllEvents() 
+      ? await this.events.getDashboardData() 
       : await this.events.getEventsByOrganizer(actor.userId);
 
       return Ok(data);
