@@ -440,10 +440,7 @@ class EventController implements IEventController {
 
     if (result.ok === false) {
       const error = result.value;
-      const status =
-        error.name === "ValidationError"
-          ? this.mapErrorToStatus(error)
-          : this.mapErrorToStatus(error);
+      const status = this.mapErrorToStatus(error);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(this.logger, `Edit event failed: ${error.message}`);
       res.status(status);
@@ -475,9 +472,9 @@ class EventController implements IEventController {
     }
 
     // Render the dashboard with the grouped data
-    res.render("/dashboard", {
+    res.render("events/partials/dashboard", {
       session,
-      dashboard: eventsData.value, // { drafts, published, cancelled, past }
+      dashboardData: eventsData.value, // { drafts, published, cancelled, past }
       isAdmin: actor.role === "admin"
     });
   }

@@ -107,6 +107,9 @@ function createLifecycleTestApp() {
     async editEventFromForm(res, eventId) {
       res.redirect(`/events/${eventId}`);
     },
+    async showEventDashboard(res) {
+      res.status(200).send("event-dashboard");
+    },
   };
 
   return {
