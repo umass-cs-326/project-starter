@@ -6,7 +6,7 @@
   const canCancel = canManage && event.status === 'published';
 %>
 
-<section id="event-lifecycle-panel" class="max-w-4xl mt-5 p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
+<section id="event-panel-<%= event.id %>" class="max-w-4xl mt-5 p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
   <div class="mb-4">
     <h2 class="text-xl font-semibold mb-2">Lifecycle Actions</h2>
     <p class="text-slate-500">
@@ -38,7 +38,7 @@
       <button
         type="submit"
         hx-post="/events/<%= encodeURIComponent(event.id) %>/publish"
-        hx-target="#event-lifecycle-panel"
+        hx-target="#event-panel-<%= event.id %>"
         hx-swap="outerHTML"
         <%= canPublish ? '' : 'disabled' %>
         class="px-4 py-2.5 rounded-lg bg-emerald-600 text-white font-medium <%= canPublish ? 'hover:bg-emerald-700 cursor-pointer' : 'opacity-60 cursor-not-allowed' %>"
@@ -51,7 +51,7 @@
       <button
         type="submit"
         hx-post="/events/<%= encodeURIComponent(event.id) %>/cancel"
-        hx-target="#event-lifecycle-panel"
+        hx-target="#event-panel-<%= event.id %>"
         hx-swap="outerHTML"
         <%= canCancel ? '' : 'disabled' %>
         class="px-4 py-2.5 rounded-lg bg-rose-600 text-white font-medium <%= canCancel ? 'hover:bg-rose-700 cursor-pointer' : 'opacity-60 cursor-not-allowed' %>"
