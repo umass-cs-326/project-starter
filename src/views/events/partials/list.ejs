@@ -32,6 +32,12 @@
             <dd class="text-slate-600"><%= event.location %></dd>
           </div>
         </dl>
+        <div class="mt-4">
+          <a href="/events/<%= encodeURIComponent(event.id) %>"
+             class="inline-block px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700">
+            View Details &rarr;
+          </a>
+        </div>
       </article>
     <% } %>
   </div>

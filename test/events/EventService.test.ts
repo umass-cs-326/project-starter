@@ -1,6 +1,22 @@
 import type { Event } from "../../src/types/event";
+import type { IUserRepository } from "../../src/auth/UserRepository";
+import { Ok } from "../../src/lib/result";
 import { CreateInMemoryEventRepository } from "../../src/repository/EventRepository";
 import { CreateEventService } from "../../src/events/EventService";
+
+function buildMockUserRepo(users: Array<{ id: string; displayName: string }> = []): IUserRepository {
+  return {
+    findById: async (id) => {
+      const match = users.find((u) => u.id === id);
+      if (!match) return Ok(null);
+      return Ok({ id: match.id, displayName: match.displayName, email: "", role: "staff", passwordHash: "" });
+    },
+    findByEmail: async () => Ok(null),
+    listUsers: async () => Ok([]),
+    createUser: async (u) => Ok(u),
+    deleteUser: async () => Ok(true),
+  };
+}
 
 function buildEvent(overrides: Partial<Event> = {}): Event {
   return {
@@ -512,6 +528,75 @@ describe("EventService", () => {
     if (!result.ok) {
       expect(result.value.name).toBe("EventNotFoundError");
       expect(result.value.message).toBe("Event ID does not exist.");
+    }
+  });
+
+  it("returns event detail with organizer display name", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const userRepo = buildMockUserRepo([{ id: "user-admin", displayName: "Alice Admin" }]);
+    const service = CreateEventService(repository, userRepo);
+
+    await repository.save(buildEvent({ status: "published", organizerId: "user-admin" }));
+
+    const result = await service.getEventDetailById("event-1", {
+      userId: "user-admin",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.event.id).toBe("event-1");
+      expect(result.value.organizerName).toBe("Alice Admin");
+    }
+  });
+
+  it("falls back to Unknown Organizer when user record not found", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const userRepo = buildMockUserRepo([]);
+    const service = CreateEventService(repository, userRepo);
+
+    await repository.save(buildEvent({ status: "published", organizerId: "user-admin" }));
+
+    const result = await service.getEventDetailById("event-1", {
+      userId: "user-admin",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.organizerName).toBe("Unknown Organizer");
+    }
+  });
+
+  it("rejects draft event detail for non-owner via getEventDetailById", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(buildEvent({ status: "draft", organizerId: "owner-id" }));
+
+    const result = await service.getEventDetailById("event-1", {
+      userId: "another-user",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+    }
+  });
+
+  it("rejects missing event via getEventDetailById", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    const result = await service.getEventDetailById("missing-event", {
+      userId: "user-admin",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("EventNotFoundError");
     }
   });
 });

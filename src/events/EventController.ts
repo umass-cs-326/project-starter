@@ -1,10 +1,9 @@
 import type { Response } from "express";
 import type { IAppBrowserSession } from "../session/AppSession";
 import type { ILoggingService } from "../service/LoggingService";
-import type { ActingUser, CreateEventInput, EditEventInput, IEventService } from "./EventService";
-import * as Errors from "./errors";
-import type { AppError } from "./errors";
-import type { Event, EventListTimeframe } from "../types/event";
+import type { ActingUser, CreateEventInput, IEventService } from "./EventService";
+import type { EventError, EventLifecycleError } from "./errors";
+import type { EventListTimeframe } from "../types/event";
 
 export interface EventFormValues {
   title: string;
@@ -48,23 +47,6 @@ export interface IEventController {
     eventId: string,
     session: IAppBrowserSession,
   ): Promise<void>;
-  showEditEventForm(
-    res: Response,
-    eventId: string,
-    session: IAppBrowserSession,
-    formValues?: EventFormValues,
-    pageError?: string | null,
-  ): Promise<void>;
-  editEventFromForm(
-    res: Response,
-    eventId: string,
-    input: EventFormValues,
-    session: IAppBrowserSession,
-  ): Promise<void>;
-  showEventDashboard(
-    res: Response,
-    session: IAppBrowserSession
-  ): Promise<void>;
 }
 
 const EMPTY_FORM_VALUES: EventFormValues = {
@@ -82,24 +64,29 @@ class EventController implements IEventController {
     private readonly logger: ILoggingService,
   ) {}
 
-  private mapErrorToStatus(error: AppError): number {
-  switch (error.name) {
-    case "ValidationError":
-    case "InvalidEventStateTransitionError":
-      return 400; // Bad Request
+  private mapErrorStatus(error: EventError): number {
+    if (error.name === "ValidationError") {
+      return 400;
+    }
 
-    case "UnauthorizedUserError":
-    case "UnauthorizedEventLifecycleError":
-      return 403; // Forbidden
-
-    case "EventNotFoundError":
-      return 404; // Not Found
-
-    case "DatabaseError":
-    default:
-      return 500; // Internal Server Error
+    return 500;
   }
-}
+
+  private mapLifecycleErrorStatus(error: EventLifecycleError): number {
+    if (error.name === "EventNotFoundError") {
+      return 404;
+    }
+
+    if (error.name === "UnauthorizedEventLifecycleError") {
+      return 403;
+    }
+
+    if (error.name === "InvalidEventStateTransitionError") {
+      return 400;
+    }
+
+    return 500;
+  }
 
   private resolveActingUser(session: IAppBrowserSession): ActingUser | null {
     const authenticatedUser = session.authenticatedUser;
@@ -160,7 +147,7 @@ class EventController implements IEventController {
         : await this.service.cancelEvent(eventId, actor);
 
     if (result.ok === false) {
-      const status = this.mapErrorToStatus(result.value);
+      const status = this.mapLifecycleErrorStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(
         this.logger,
@@ -335,10 +322,10 @@ class EventController implements IEventController {
       return;
     }
 
-    const result = await this.service.getEventById(eventId, actor);
+    const result = await this.service.getEventDetailById(eventId, actor);
 
     if (result.ok === false) {
-      const status = this.mapErrorToStatus(result.value);
+      const status = this.mapLifecycleErrorStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(this.logger, `Load event detail failed: ${result.value.message}`);
       res.status(status).render("partials/error", {
@@ -348,10 +335,11 @@ class EventController implements IEventController {
       return;
     }
 
-    const event: Event = result.value;
+    const { event, organizerName } = result.value;
     res.render("events/detail", {
       session,
       event,
+      organizerName,
       pageError: null,
     });
   }
@@ -365,7 +353,7 @@ class EventController implements IEventController {
     const result = await this.service.createEvent(input, organizerId);
 
     if (result.ok === false) {
-      const status = this.mapErrorToStatus(result.value);
+      const status = this.mapErrorStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(this.logger, `Create event failed: ${result.value.message}`);
       res.status(status);
