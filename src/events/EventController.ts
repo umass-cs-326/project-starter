@@ -152,6 +152,7 @@ class EventController implements IEventController {
     }
 
     const isHtmxRequest = res.req?.get("HX-Request") === "true";
+    const isDashboardSource = res.req?.body?.source === "dashboard";
 
     const result =
       action === "publish"
@@ -200,6 +201,11 @@ class EventController implements IEventController {
       `${action === "publish" ? "Published" : "Cancelled"} event ${result.value.id} for ${actor.userId}`,
     );
 
+    if (isHtmxRequest && isDashboardSource) {
+      await this.renderDashboardPartial(res, actor, session);
+      return;
+    }
+
     if (isHtmxRequest) {
       await this.renderLifecyclePanel(
         res,
@@ -214,6 +220,28 @@ class EventController implements IEventController {
     }
 
     res.redirect(`/events/${encodeURIComponent(result.value.id)}`);
+  }
+
+  private async renderDashboardPartial(
+    res: Response,
+    actor: ActingUser,
+    session: IAppBrowserSession,
+  ): Promise<void> {
+    const eventsData = await this.service.getDashboardData(actor);
+    if (eventsData.ok === false) {
+      const status = this.mapErrorToStatus(eventsData.value);
+      res.status(status).render("partials/error", {
+        message: eventsData.value.message,
+        layout: false,
+      });
+      return;
+    }
+    res.status(200).render("events/partials/dashboard", {
+      layout: false,
+      session,
+      dashboardData: eventsData.value,
+      isAdmin: actor.role === "admin",
+    });
   }
 
   private async renderLifecyclePanel(

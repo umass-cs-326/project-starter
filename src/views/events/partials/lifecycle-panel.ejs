@@ -44,11 +44,14 @@
     <% } %>
 
     <form method="post" action="/events/<%= encodeURIComponent(event.id) %>/publish" class="m-0">
+      <% if (typeof dashboardMode !== 'undefined' && dashboardMode) { %>
+        <input type="hidden" name="source" value="dashboard">
+      <% } %>
       <button
         type="submit"
         hx-post="/events/<%= encodeURIComponent(event.id) %>/publish"
-        hx-target="#event-lifecycle-panel-<%= event.id %>"
-        hx-swap="outerHTML"
+        hx-target="<%= (typeof dashboardMode !== 'undefined' && dashboardMode) ? '#dashboard-content' : '#event-lifecycle-panel-' + event.id %>"
+        hx-swap="<%= (typeof dashboardMode !== 'undefined' && dashboardMode) ? 'innerHTML' : 'outerHTML' %>"
         <%= canPublish ? '' : 'disabled' %>
         class="px-4 py-2.5 rounded-lg bg-emerald-600 text-white font-medium <%= canPublish ? 'hover:bg-emerald-700 cursor-pointer' : 'opacity-60 cursor-not-allowed' %>"
       >
@@ -57,11 +60,14 @@
     </form>
 
     <form method="post" action="/events/<%= encodeURIComponent(event.id) %>/cancel" class="m-0">
+      <% if (typeof dashboardMode !== 'undefined' && dashboardMode) { %>
+        <input type="hidden" name="source" value="dashboard">
+      <% } %>
       <button
         type="submit"
         hx-post="/events/<%= encodeURIComponent(event.id) %>/cancel"
-        hx-target="#event-lifecycle-panel-<%= event.id %>"
-        hx-swap="outerHTML"
+        hx-target="<%= (typeof dashboardMode !== 'undefined' && dashboardMode) ? '#dashboard-content' : '#event-lifecycle-panel-' + event.id %>"
+        hx-swap="<%= (typeof dashboardMode !== 'undefined' && dashboardMode) ? 'innerHTML' : 'outerHTML' %>"
         <%= canCancel ? '' : 'disabled' %>
         class="px-4 py-2.5 rounded-lg bg-rose-600 text-white font-medium <%= canCancel ? 'hover:bg-rose-700 cursor-pointer' : 'opacity-60 cursor-not-allowed' %>"
       >
