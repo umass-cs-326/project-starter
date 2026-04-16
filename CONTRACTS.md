@@ -105,7 +105,7 @@ Success Result (`ok: true` value):
 ```
 
 Named Errors (`ok: false` error):
-* `UnauthorizedError`: User session is invalid.
+* `UnauthorizedUserError`: User session is invalid.
 * `InvalidUserError`: User ID is not found.
 
 ### Feature 12: Attendee List (Organizer)
