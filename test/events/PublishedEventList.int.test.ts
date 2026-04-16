@@ -34,6 +34,13 @@ function buildEvent(overrides: Partial<Event> = {}): Event {
   };
 }
 
+function buildFutureDate(daysFromNow: number, hourUtc: number): Date {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + daysFromNow);
+  date.setUTCHours(hourUtc, 0, 0, 0);
+  return date;
+}
+
 function createPublishedEventListApp(seedEvents: Event[]) {
   const fakeUser = (role: UserRole): IAuthenticatedUser => ({
     id: `${role}-user`,
@@ -86,15 +93,15 @@ describe("Published event list rendering", () => {
         id: "published-event",
         title: "Published Event",
         status: "published",
-        startDatetime: new Date("2026-04-16T18:00:00.000Z"),
-        endDatetime: new Date("2026-04-16T20:00:00.000Z"),
+        startDatetime: buildFutureDate(1, 18),
+        endDatetime: buildFutureDate(1, 20),
       }),
       buildEvent({
         id: "draft-event",
         title: "Draft Event",
         status: "draft",
-        startDatetime: new Date("2026-04-16T19:00:00.000Z"),
-        endDatetime: new Date("2026-04-16T21:00:00.000Z"),
+        startDatetime: buildFutureDate(1, 19),
+        endDatetime: buildFutureDate(1, 21),
       }),
     ]);
     const agent = request.agent(app);
@@ -121,16 +128,16 @@ describe("Published event list rendering", () => {
         title: "Career Fair",
         category: "career",
         status: "published",
-        startDatetime: new Date("2026-04-16T18:00:00.000Z"),
-        endDatetime: new Date("2026-04-16T20:00:00.000Z"),
+        startDatetime: buildFutureDate(2, 18),
+        endDatetime: buildFutureDate(2, 20),
       }),
       buildEvent({
         id: "social-event",
         title: "Social Mixer",
         category: "social",
         status: "published",
-        startDatetime: new Date("2026-04-18T18:00:00.000Z"),
-        endDatetime: new Date("2026-04-18T20:00:00.000Z"),
+        startDatetime: buildFutureDate(4, 18),
+        endDatetime: buildFutureDate(4, 20),
       }),
     ]);
     const agent = request.agent(app);
@@ -156,8 +163,8 @@ describe("Published event list rendering", () => {
         title: "Weekend Showcase",
         category: "social",
         status: "published",
-        startDatetime: new Date("2026-04-18T18:00:00.000Z"),
-        endDatetime: new Date("2026-04-18T20:00:00.000Z"),
+        startDatetime: buildFutureDate(2, 18),
+        endDatetime: buildFutureDate(2, 20),
       }),
     ]);
     const agent = request.agent(app);

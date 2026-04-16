@@ -198,12 +198,22 @@ class EventService implements IEventService {
     );
   }
 
+  private isPastEvent(event: Event, now: Date = new Date()): boolean {
+    return event.endDatetime.getTime() <= now.getTime();
+  }
+
   private getPublishTransitionError(event: Event): AppError | null {
     if (event.status === "draft") {
+      if (this.isPastEvent(event)) {
+        return Errors.InvalidEventStateTransitionError(
+          "Past events cannot be published.",
+        );
+      }
+
       return null;
     }
 
-    if (event.status === "past") {
+    if (event.status === "past" || this.isPastEvent(event)) {
       return Errors.InvalidEventStateTransitionError(
         "Past events cannot be published.",
       );
@@ -220,10 +230,16 @@ class EventService implements IEventService {
 
   private getCancelTransitionError(event: Event): AppError | null {
     if (event.status === "published") {
+      if (this.isPastEvent(event)) {
+        return Errors.InvalidEventStateTransitionError(
+          "Past events cannot be cancelled.",
+        );
+      }
+
       return null;
     }
 
-    if (event.status === "past") {
+    if (event.status === "past" || this.isPastEvent(event)) {
       return Errors.InvalidEventStateTransitionError(
         "Past events cannot be cancelled.",
       );
@@ -242,6 +258,12 @@ class EventService implements IEventService {
 
   private getEditStateError(event: Event): AppError | null {
     if (event.status === "draft" || event.status === "published") {
+      if (this.isPastEvent(event)) {
+        return Errors.InvalidEventStateTransitionError(
+          "Past events cannot be edited.",
+        );
+      }
+
       return null;
     }
 
@@ -251,7 +273,7 @@ class EventService implements IEventService {
       );
     }
 
-    if (event.status === "past") {
+    if (event.status === "past" || this.isPastEvent(event)) {
       return Errors.InvalidEventStateTransitionError(
         "Past events cannot be edited.",
       );
