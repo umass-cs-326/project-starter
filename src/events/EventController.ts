@@ -454,6 +454,33 @@ class EventController implements IEventController {
     this.logger.info(`Edited event ${result.value.id} by ${actor.userId}`);
     res.redirect(`/events/${encodeURIComponent(result.value.id)}`);
   }
+
+  async showEventDashboard(
+    res: Response, 
+    session: IAppBrowserSession
+  ): Promise<void> {
+    const actor = this.resolveActingUser(session);
+    
+    if (!actor) {
+      return res.status(401).render("partials/error", { message: "Please log in." });
+    }
+
+    const eventsData = await this.service.getDashboardData(actor);
+
+    if (eventsData.ok === false) {
+      const status = this.mapErrorToStatus(eventsData.value);
+      return res.status(status).render("partials/error", { 
+        message: eventsData.value.message 
+      });
+    }
+
+    // Render the dashboard with the grouped data
+    res.render("/dashboard", {
+      session,
+      dashboard: eventsData.value, // { drafts, published, cancelled, past }
+      isAdmin: actor.role === "admin"
+    });
+  }
 }
 
 export function CreateEventController(
