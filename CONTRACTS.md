@@ -54,39 +54,43 @@ Named Errors (`ok: false` error):
 * `ValidationError`: End time is required.
 * `ValidationError`: End time must be after start time.
 
-### Feature 8: Organizer Event Dashboard
+### Feature 2: Event Detail Page
 
 Method Signature:
-
 ```typescript
-getAllEvents(userId: string): Result<EventDashboardData, Error>
+getEventDetailById(eventId: string, actor: ActingUser): Result<EventDetailViewData, EventLifecycleError>
 ```
-Return Type: `Result<EventDashboardData, Error>`
 
-Retrieves every event currently in the system, across all organizers, grouped by their respective statuses.
+Return Type: `Result<EventDetailViewData, EventLifecycleError>`
+
+Description:
+Looks up a single event by ID and enriches it with the organizer's display name for the detail page.
+Draft events are hidden from users who are not the organizer or an admin.
 
 Parameters:
-* None
+* `eventId`: The UUID of the event to look up.
+* `actor`: The authenticated user making the request, with `userId` and `role`.
 
 Success Result (`ok: true` value):
 ```typescript
 {
-  drafts: Event[],
-  published: Event[],
-  cancelled: Event[],
-  past: Event[]
+  event: Event,         // full event record
+  organizerName: string // display name of the organizer (falls back to "Unknown Organizer")
 }
 ```
 
 Named Errors (`ok: false` error):
-* `UnauthorizedError`: Requester does not have the required administrative permissions to access global data.
+* `EventNotFoundError`: Event ID does not exist.
+* `UnauthorizedEventLifecycleError`: Acting user is not permitted to view this draft event.
+
+### Feature 8: Organizer Event Dashboard
 
 Method Signature:
 ```typescript
-getEventsByOrganizer(userId: string): Result<EventDashboardData, Error>
+getEventsByOrganizer(userId: string): Result<OrganizerDashboardData, Error>
 ```
 
-Return Type: `Result<EventDashboardData, Error>`
+Return Type: `Result<OrganizerDashboardData, Error>`
 
 Description:
 Retrieves all events owned by a specific user, grouped by status.
@@ -105,7 +109,7 @@ Success Result (`ok: true` value):
 ```
 
 Named Errors (`ok: false` error):
-* `UnauthorizedUserError`: User session is invalid.
+* `UnauthorizedError`: User session is invalid.
 * `InvalidUserError`: User ID is not found.
 
 ### Feature 12: Attendee List (Organizer)
@@ -138,14 +142,16 @@ Named Errors (`ok: false` error):
 * `NotFoundError`: Event ID does not exist.
 * `ForbiddenError`: Requester is not the owner of this event.
 
+## Sprint 1 Planned Feature Contracts
+
 ### Feature 3: Event Editing
 
 Method Signature:
 ```typescript
-editEvent(eventId: string, input: EditEventInput, actor: ActingUser): Promise<Result<Event, EventError | EventLifecycleError>>
+updateEvent(eventId: string, input: UpdateEventInput, actor: ActingUser): Result<Event, EventEditError>
 ```
 
-Return Type: `Promise<Result<Event, EventError | EventLifecycleError>>`
+Return Type: `Result<Event, EventEditError>`
 
 Description:
 Updates an existing event when the acting user is authorized and the event is editable.
@@ -154,14 +160,14 @@ Editing is rejected for cancelled and past events.
 
 Parameters:
 * `eventId`: The ID of the event to update.
-* `input`: `EditEventInput` — same shape as `CreateEventInput`:
+* `input`: Event edit form data submitted from the UI.
   * `title`: Event title.
   * `description`: Event description.
   * `location`: Event location.
   * `category`: Event category.
   * `startDatetime`: ISO-like datetime string from the form.
   * `endDatetime`: ISO-like datetime string from the form.
-* `actor`: `ActingUser` — authenticated user identity passed from controller.
+* `actor`: Authenticated user identity passed from controller.
   * `userId`: Unique ID of acting user.
   * `role`: `'member' | 'organizer' | 'admin'`.
 
@@ -182,11 +188,11 @@ Success Result (`ok: true` value):
 }
 ```
 
-Named Errors (`ok: false` value):
+Named Errors (`ok: false` error):
 * `EventNotFoundError`: Event ID does not exist.
-* `UnauthorizedEventLifecycleError`: Acting user is not permitted to edit this event.
-* `InvalidEventStateTransitionError`: Cancelled events cannot be edited.
-* `InvalidEventStateTransitionError`: Past events cannot be edited.
+* `UnauthorizedEventEditError`: Acting user is not permitted to edit this event.
+* `InvalidEventStateError`: Event is cancelled and cannot be edited.
+* `InvalidEventStateError`: Event is past and cannot be edited.
 * `ValidationError`: Title is required.
 * `ValidationError`: Description is required.
 * `ValidationError`: Location is required.
@@ -263,3 +269,5 @@ Named Errors (`ok: false` error):
 * `InvalidEventStateTransitionError`: Event is not in published state.
 * `InvalidEventStateTransitionError`: Past events cannot be cancelled.
 * `InvalidEventStateTransitionError`: Cancelled events cannot be cancelled again.
+
+
