@@ -63,8 +63,14 @@ export interface IEventController {
   ): Promise<void>;
   showEventDashboard(
     res: Response,
-    session: IAppBrowserSession
+    session: IAppBrowserSession,
+    category?: string
   ): Promise<void>;
+  showEventArchive(
+    res: Response, 
+    session: IAppBrowserSession,
+    category?: string
+  ): Promise<void>
 }
 
 const EMPTY_FORM_VALUES: EventFormValues = {
@@ -503,6 +509,33 @@ class EventController implements IEventController {
     res.render("events/partials/dashboard", {
       session,
       dashboardData: eventsData.value, // { drafts, published, cancelled, past }
+      isAdmin: actor.role === "admin"
+    });
+  }
+
+  async showEventArchive(
+  res: Response, 
+  session: IAppBrowserSession,
+  category?: string
+  ): Promise<void> {
+    const actor = this.resolveActingUser(session);
+    if (!actor) {
+      return res.status(401).render("partials/error", { message: "Please log in." });
+    }
+    // 3. Service Call (Result Pattern)
+    const archiveResult = await this.service.getArchive(category);
+
+    if (archiveResult.ok === false) {
+      const status = this.mapErrorToStatus(archiveResult.value);
+      return res.status(status).render("partials/error", { 
+        message: archiveResult.value.message 
+      });
+    }
+    
+    res.render("events/partials/archive", {
+      session,
+      events: archiveResult.value, 
+      selectedCategory: category,
       isAdmin: actor.role === "admin"
     });
   }

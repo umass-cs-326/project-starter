@@ -50,6 +50,7 @@ export interface IEventService {
   getDashboardData(
     actor: ActingUser
   ): Promise<Result<EventDashboardData, Errors.AppError>>;
+  getArchive(category?: string): Promise<Result<Event[], AppError>>;
 }
 
 class EventService implements IEventService {
@@ -449,11 +450,16 @@ class EventService implements IEventService {
       : await this.events.getEventsByOrganizer(actor.userId);
 
       return Ok(data);
-    } catch (error) {
+    } catch (error) { 
       // repository failure
       return Err(Errors.DatabaseError("An error occurred while fetching dashboard data."));
     }
   }
+  async getArchive(category?: string): Promise<Result<Event[], AppError>> {
+      // the repo already handles filtering and sorting
+      const events = await this.events.getArchivedEvents(category);
+      return Ok(events);
+    }
 }
 
 export function CreateEventService(events: IEventRepository): IEventService {
