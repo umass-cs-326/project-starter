@@ -12,8 +12,10 @@ export interface IEventRepository {
   updateById(id: string, updates: EventUpdateInput): Promise<Event | undefined>;
   updateStatusById(id: string, status: EventStatus): Promise<Event | undefined>;
   findAll(): Promise<Event[]>;
-  getAllEvents(): Promise<EventDashboardData>;
+  getAllEvents(): Promise<Event[]>;
+  getDashboardData(): Promise<EventDashboardData>;
   getEventsByOrganizer(organizerId: string): Promise<EventDashboardData>;
+  getArchivedEvents(category?: string): Promise<Event[]>
 }
 
 class InMemoryEventRepository implements IEventRepository {
@@ -76,10 +78,18 @@ class InMemoryEventRepository implements IEventRepository {
   async findAll(): Promise<Event[]> {
     return Array.from(this.events.values());
   }
-  public async getAllEvents(): Promise<EventDashboardData> {
+
+  public async getAllEvents(): Promise<Event[]> {
+    // Converts the Map values into a simple array
+    return [...this.events.values()];
+  }
+
+  public async getDashboardData(): Promise<EventDashboardData> {
     const now = new Date();
 
-    return [...this.events.values()].reduce((acc, event) => {
+    const allEvents = await this.getAllEvents();
+
+    return allEvents.reduce((acc, event) => {
       const eventDate = new Date(event.endDatetime);
 
       if (event.status === 'draft') {
@@ -105,8 +115,9 @@ class InMemoryEventRepository implements IEventRepository {
       past: [] 
     } as EventDashboardData);
   }
+
   public async getEventsByOrganizer(organizerId: string): Promise<EventDashboardData> {
-    const allEvents = await this.getAllEvents();
+    const allEvents = await this.getDashboardData();
 
     return {
       drafts: allEvents.drafts.filter(e => e.organizerId === organizerId),
@@ -115,6 +126,21 @@ class InMemoryEventRepository implements IEventRepository {
       past: allEvents.past.filter(e => e.organizerId === organizerId)
     };
   }
+
+  public async getArchivedEvents(category?: string): Promise<Event[]> {
+    const now = new Date();
+    let events = (await this.getAllEvents()).filter(e => {
+      const isPast = e.status === 'published' && new Date(e.endDatetime) < now;
+      const matchesCategory = !category || e.category === category;
+      return isPast && matchesCategory;
+    });
+
+    // reverse chronological order
+    return events.sort((a, b) => 
+      new Date(b.endDatetime).getTime() - new Date(a.endDatetime).getTime()
+    );
+  }
+
 }
 
 export function CreateInMemoryEventRepository(): IEventRepository {
