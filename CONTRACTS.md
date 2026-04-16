@@ -57,11 +57,36 @@ Named Errors (`ok: false` error):
 ### Feature 8: Organizer Event Dashboard
 
 Method Signature:
+
 ```typescript
-getEventsByOrganizer(userId: string): Result<OrganizerDashboardData, Error>
+getAllEvents(userId: string): Result<EventDashboardData, Error>
+```
+Return Type: `Result<EventDashboardData, Error>`
+
+Retrieves every event currently in the system, across all organizers, grouped by their respective statuses.
+
+Parameters:
+* None
+
+Success Result (`ok: true` value):
+```typescript
+{
+  drafts: Event[],
+  published: Event[],
+  cancelled: Event[],
+  past: Event[]
+}
 ```
 
-Return Type: `Result<OrganizerDashboardData, Error>`
+Named Errors (`ok: false` error):
+* `UnauthorizedError`: Requester does not have the required administrative permissions to access global data.
+
+Method Signature:
+```typescript
+getEventsByOrganizer(userId: string): Result<EventDashboardData, Error>
+```
+
+Return Type: `Result<EventDashboardData, Error>`
 
 Description:
 Retrieves all events owned by a specific user, grouped by status.
@@ -80,7 +105,7 @@ Success Result (`ok: true` value):
 ```
 
 Named Errors (`ok: false` error):
-* `UnauthorizedError`: User session is invalid.
+* `UnauthorizedUserError`: User session is invalid.
 * `InvalidUserError`: User ID is not found.
 
 ### Feature 12: Attendee List (Organizer)

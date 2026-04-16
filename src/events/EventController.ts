@@ -2,7 +2,8 @@ import type { Response } from "express";
 import type { IAppBrowserSession } from "../session/AppSession";
 import type { ILoggingService } from "../service/LoggingService";
 import type { ActingUser, CreateEventInput, EditEventInput, IEventService } from "./EventService";
-import type { EventError, EventLifecycleError } from "./errors";
+import * as Errors from "./errors";
+import type { AppError } from "./errors";
 import type { Event, EventListTimeframe } from "../types/event";
 
 export interface EventFormValues {
@@ -60,6 +61,10 @@ export interface IEventController {
     input: EventFormValues,
     session: IAppBrowserSession,
   ): Promise<void>;
+  showEventDashboard(
+    res: Response,
+    session: IAppBrowserSession
+  ): Promise<void>;
 }
 
 const EMPTY_FORM_VALUES: EventFormValues = {
@@ -77,29 +82,24 @@ class EventController implements IEventController {
     private readonly logger: ILoggingService,
   ) {}
 
-  private mapErrorStatus(error: EventError): number {
-    if (error.name === "ValidationError") {
-      return 400;
-    }
+  private mapErrorToStatus(error: AppError): number {
+  switch (error.name) {
+    case "ValidationError":
+    case "InvalidEventStateTransitionError":
+      return 400; // Bad Request
 
-    return 500;
+    case "UnauthorizedUserError":
+    case "UnauthorizedEventLifecycleError":
+      return 403; // Forbidden
+
+    case "EventNotFoundError":
+      return 404; // Not Found
+
+    case "DatabaseError":
+    default:
+      return 500; // Internal Server Error
   }
-
-  private mapLifecycleErrorStatus(error: EventLifecycleError): number {
-    if (error.name === "EventNotFoundError") {
-      return 404;
-    }
-
-    if (error.name === "UnauthorizedEventLifecycleError") {
-      return 403;
-    }
-
-    if (error.name === "InvalidEventStateTransitionError") {
-      return 400;
-    }
-
-    return 500;
-  }
+}
 
   private resolveActingUser(session: IAppBrowserSession): ActingUser | null {
     const authenticatedUser = session.authenticatedUser;
@@ -159,7 +159,7 @@ class EventController implements IEventController {
         : await this.service.cancelEvent(eventId, actor);
 
     if (result.ok === false) {
-      const status = this.mapLifecycleErrorStatus(result.value);
+      const status = this.mapErrorToStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(
         this.logger,
@@ -310,7 +310,7 @@ class EventController implements IEventController {
     const result = await this.service.getEventById(eventId, actor);
 
     if (result.ok === false) {
-      const status = this.mapLifecycleErrorStatus(result.value);
+      const status = this.mapErrorToStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(this.logger, `Load event detail failed: ${result.value.message}`);
       res.status(status).render("partials/error", {
@@ -337,7 +337,7 @@ class EventController implements IEventController {
     const result = await this.service.createEvent(input, organizerId);
 
     if (result.ok === false) {
-      const status = this.mapErrorStatus(result.value);
+      const status = this.mapErrorToStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(this.logger, `Create event failed: ${result.value.message}`);
       res.status(status);
@@ -392,7 +392,7 @@ class EventController implements IEventController {
     const result = await this.service.getEventById(eventId, actor);
 
     if (result.ok === false) {
-      const status = this.mapLifecycleErrorStatus(result.value);
+      const status = this.mapErrorToStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(this.logger, `Load event for edit failed: ${result.value.message}`);
       res.status(status).render("partials/error", {
@@ -442,8 +442,8 @@ class EventController implements IEventController {
       const error = result.value;
       const status =
         error.name === "ValidationError"
-          ? this.mapErrorStatus(error)
-          : this.mapLifecycleErrorStatus(error);
+          ? this.mapErrorToStatus(error)
+          : this.mapErrorToStatus(error);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(this.logger, `Edit event failed: ${error.message}`);
       res.status(status);
@@ -453,6 +453,33 @@ class EventController implements IEventController {
 
     this.logger.info(`Edited event ${result.value.id} by ${actor.userId}`);
     res.redirect(`/events/${encodeURIComponent(result.value.id)}`);
+  }
+
+  async showEventDashboard(
+    res: Response, 
+    session: IAppBrowserSession
+  ): Promise<void> {
+    const actor = this.resolveActingUser(session);
+    
+    if (!actor) {
+      return res.status(401).render("partials/error", { message: "Please log in." });
+    }
+
+    const eventsData = await this.service.getDashboardData(actor);
+
+    if (eventsData.ok === false) {
+      const status = this.mapErrorToStatus(eventsData.value);
+      return res.status(status).render("partials/error", { 
+        message: eventsData.value.message 
+      });
+    }
+
+    // Render the dashboard with the grouped data
+    res.render("events/partials/dashboard", {
+      session,
+      dashboardData: eventsData.value, // { drafts, published, cancelled, past }
+      isAdmin: actor.role === "admin"
+    });
   }
 }
 

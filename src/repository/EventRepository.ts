@@ -1,4 +1,4 @@
-import type { Event, EventStatus } from "../types/event";
+import type { Event, EventStatus, EventDashboardData } from "../types/event";
 
 export type EventUpdateInput = Pick<
   Event,
@@ -12,6 +12,8 @@ export interface IEventRepository {
   updateById(id: string, updates: EventUpdateInput): Promise<Event | undefined>;
   updateStatusById(id: string, status: EventStatus): Promise<Event | undefined>;
   findAll(): Promise<Event[]>;
+  getAllEvents(): Promise<EventDashboardData>;
+  getEventsByOrganizer(organizerId: string): Promise<EventDashboardData>;
 }
 
 class InMemoryEventRepository implements IEventRepository {
@@ -73,6 +75,45 @@ class InMemoryEventRepository implements IEventRepository {
 
   async findAll(): Promise<Event[]> {
     return Array.from(this.events.values());
+  }
+  public async getAllEvents(): Promise<EventDashboardData> {
+    const now = new Date();
+
+    return [...this.events.values()].reduce((acc, event) => {
+      const eventDate = new Date(event.endDatetime);
+
+      if (event.status === 'draft') {
+        acc.drafts.push(event);
+      } 
+      else if (event.status === 'cancelled') {
+        acc.cancelled.push(event);
+      } 
+      // If it's published, we split by date
+      else if (event.status === 'published') {
+        if (eventDate < now) {
+          acc.past.push(event);
+        } else {
+          acc.published.push(event);
+        }
+      }
+
+      return acc;
+    }, { 
+      drafts: [], 
+      published: [], 
+      cancelled: [], 
+      past: [] 
+    } as EventDashboardData);
+  }
+  public async getEventsByOrganizer(organizerId: string): Promise<EventDashboardData> {
+    const allEvents = await this.getAllEvents();
+
+    return {
+      drafts: allEvents.drafts.filter(e => e.organizerId === organizerId),
+      published: allEvents.published.filter(e => e.organizerId === organizerId),
+      cancelled: allEvents.cancelled.filter(e => e.organizerId === organizerId),
+      past: allEvents.past.filter(e => e.organizerId === organizerId)
+    };
   }
 }
 

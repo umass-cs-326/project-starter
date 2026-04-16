@@ -29,7 +29,7 @@ export interface Event {
  * Feature 8 specific: A helper type for the Service to return
  * so the Controller can easily render the grouped dashboard.
  */
-export interface OrganizerDashboardData {
+export interface EventDashboardData {
   drafts: Event[];
   published: Event[];
   cancelled: Event[];
