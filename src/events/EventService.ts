@@ -149,7 +149,7 @@ class EventService implements IEventService {
   ): EventListViewData {
     const upcomingPublishedEvents = events
       .filter((event) => event.status === "published")
-      .filter((event) => this.isUpcoming(event, now))
+      .filter((event) => new Date(event.endDatetime).getTime() > now.getTime())
       .sort((left, right) => left.startDatetime.getTime() - right.startDatetime.getTime());
 
     const availableCategories = Array.from(
