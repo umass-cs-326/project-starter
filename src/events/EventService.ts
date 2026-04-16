@@ -4,7 +4,6 @@ import type { IEventRepository } from "../repository/EventRepository";
 import type { Event, EventListFilters, EventListTimeframe, EventListViewData, EventDashboardData } from "../types/event";
 import * as Errors from "./errors";
 import type { AppError } from "./errors";
-import { App } from "supertest/types";
 
 export interface CreateEventInput {
   title: string;
