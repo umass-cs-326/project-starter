@@ -411,6 +411,28 @@ class EventService implements IEventService {
       (event) => this.getCancelTransitionError(event),
     );
   }
+
+  async getDashboardData(
+    actor: ActingUser
+  ): Promise<Result<EventDashboardData, AppError>> {
+    
+    if (actor.role === "member") {
+      return Err(
+        Errors.UnauthorizedUserError("Members do not have access to the dashboard.")
+      );
+    }
+
+    try {
+      const data = (actor.role === "admin") 
+      ? await this.events.getAllEvents() 
+      : await this.events.getEventsByOrganizer(actor.userId);
+
+      return Ok(data);
+    } catch (error) {
+      // repository failure
+      return Err(Errors.DatabaseError("An error occurred while fetching dashboard data."));
+    }
+  }
 }
 
 export function CreateEventService(events: IEventRepository): IEventService {
