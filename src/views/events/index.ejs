@@ -1,8 +1,21 @@
 <section class="mb-5 p-6 border border-slate-200 rounded-2xl bg-gradient-to-b from-white to-slate-50 shadow-lg">
-  <h1 class="text-3xl font-bold text-slate-900 mb-3">Browse Events</h1>
-  <p class="text-slate-500">
+  <div>
+    <h1 class="text-3xl font-bold text-slate-900 mb-3">Browse Events</h1>
+    <p class="text-slate-500">
     Filter published upcoming events by category or timeframe.
   </p>
+  </div>
+
+  <div>
+    <a 
+      hx-get="/archive" 
+      hx-push-url="true"
+      class="inline-flex items-center gap-2 px-5 py-2.5 border border-slate-300 rounded-xl bg-white text-slate-700 font-semibold shadow-sm hover:bg-slate-50 hover:border-slate-400 transition-all cursor-pointer"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M3 14h18M3 18h18M3 6h18"/></svg>
+      View Archive
+    </a>
+  </div>
 </section>
 
 <% if (pageError) { %>
