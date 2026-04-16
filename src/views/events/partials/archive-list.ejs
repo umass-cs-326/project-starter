@@ -1,0 +1,25 @@
+<% if (events.length === 0) { %>
+  <p class="text-slate-500 italic">No archived events found.</p>
+<% } else { %>
+  <div class="space-y-4">
+    <% events.forEach(event => { %>
+      <div class="p-4 bg-white border border-slate-200 rounded-xl flex justify-between items-center shadow-sm">
+        <div>
+          <h3 class="font-bold text-slate-900"><%= event.title %></h3>
+          <p class="text-sm text-slate-500">
+            <%= event.category %> • Ended on <%= new Date(event.endDatetime).toLocaleDateString() %>
+          </p>
+        </div>
+
+        <a 
+          hx-get="/events/<%= event.id %>" 
+          hx-target="#main-body" 
+          hx-push-url="true"
+          class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-lg cursor-pointer transition-colors"
+        >
+          View Details
+        </a>
+      </div>
+    <% }) %>
+  </div>
+<% } %>
