@@ -1,8 +1,10 @@
+import "dotenv/config";
 import path from "node:path";
 import express, { Request, RequestHandler, Response } from "express";
 import session from "express-session";
 import Layouts from "express-ejs-layouts";
 import { IAuthController } from "./auth/AuthController";
+import { SavedEventController } from './savedEvents/SavedEventController';
 import {
   AuthenticationRequired,
   AuthorizationRequired,
@@ -17,6 +19,7 @@ import {
   touchAppSession,
 } from "./session/AppSession";
 import { ILoggingService } from "./service/LoggingService";
+import { IRsvpController } from "./rsvp/waitlistController";
 
 type AsyncRequestHandler = RequestHandler;
 
@@ -35,7 +38,10 @@ class ExpressApp implements IApp {
 
   constructor(
     private readonly authController: IAuthController,
+    private readonly rsvpController: IRsvpController,
     private readonly logger: ILoggingService,
+
+    private readonly rsvpController: IRsvpController,
   ) {
     this.app = express();
     this.registerMiddleware();
@@ -253,6 +259,44 @@ class ExpressApp implements IApp {
       }),
     );
 
+    this.app.post(
+      "/events/:eventId/rsvp/cancel",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+      }
+      const eventId = typeof req.params.eventId === "string" ? req.params.eventId : "";
+      const session = touchAppSession(sessionStore(req));
+      await this.rsvpController.cancelRsvpFromForm(
+        res,
+        eventId,
+        session
+      );
+    }),
+  );
+
+  // ── Save for Later routes ────────────────────────────────────────
+
+  this.app.post(
+    "/events/:eventId/save",
+    asyncHandler(async (req, res) => {
+      // Requirement: "Organizers and admins do not have a saved list."
+      // We ensure only standard "user" roles can hit this endpoint.
+      if (!this.requireRole(req, res, ["user"], "Only members can save events.")) return;
+      
+      await SavedEventController.toggleSave(req, res);
+    }),
+  );
+
+  this.app.get(
+    "/my-saved-events",
+    asyncHandler(async (req, res) => {
+      if (!this.requireRole(req, res, ["user"], "Only members can view saved events.")) return;
+      
+      await SavedEventController.showSavedList(req, res);
+    }),
+  );
+
     // ── Error handler ────────────────────────────────────────────────
 
     this.app.use((err: unknown, _req: Request, res: Response, _next: (value?: unknown) => void) => {
@@ -272,7 +316,9 @@ class ExpressApp implements IApp {
 
 export function CreateApp(
   authController: IAuthController,
+  rsvpController: IRsvpController,
   logger: ILoggingService,
+  rsvpController: IRsvpController,
 ): IApp {
-  return new ExpressApp(authController, logger);
+  return new ExpressApp(authController, rsvpController, logger);
 }
