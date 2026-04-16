@@ -1,0 +1,59 @@
+<section id="rsvp-upcoming-section">
+  <h2 class="text-xl font-semibold text-slate-800 mb-4">
+    Upcoming Events
+    <span class="ml-2 text-sm font-normal text-slate-500">(<%= upcoming.length %>)</span>
+  </h2>
+
+  <% if (upcoming.length === 0) { %>
+    <div class="p-6 rounded-2xl border border-slate-200 bg-white text-center text-slate-500">
+      <p class="text-sm">You have no upcoming RSVPs.</p>
+      <a href="/events" class="mt-3 inline-block text-sm text-emerald-600 font-medium hover:underline">
+        Browse events &rarr;
+      </a>
+    </div>
+  <% } else { %>
+    <div class="space-y-4">
+      <% for (const { rsvp, event } of upcoming) { %>
+        <article class="p-5 rounded-2xl border border-slate-200 bg-white shadow-sm flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h3 class="text-base font-semibold text-slate-900">
+                <a href="/events/<%= encodeURIComponent(event.id) %>" class="hover:underline text-slate-900">
+                  <%= event.title %>
+                </a>
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5"><%= event.category %> &bull; <%= event.location %></p>
+            </div>
+            <span class="<%= rsvp.status === 'waitlisted' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800' %> text-xs font-semibold px-2.5 py-1 rounded-full capitalize">
+              <%= rsvp.status %>
+            </span>
+          </div>
+
+          <div class="text-sm text-slate-600">
+            <span class="font-medium">Starts:</span>
+            <%= event.startDatetime.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) %>
+            at <%= event.startDatetime.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) %>
+          </div>
+
+          <% if (rsvp.status === 'attending' || rsvp.status === 'waitlisted') { %>
+            <form
+              method="post"
+              action="/dashboard/rsvps/<%= encodeURIComponent(rsvp.id) %>/cancel"
+              class="m-0"
+              hx-post="/dashboard/rsvps/<%= encodeURIComponent(rsvp.id) %>/cancel"
+              hx-target="#rsvp-upcoming-section"
+              hx-swap="outerHTML"
+            >
+              <button
+                type="submit"
+                class="px-3 py-1.5 rounded-lg border border-rose-300 bg-white text-rose-600 text-xs font-medium hover:bg-rose-50 cursor-pointer"
+              >
+                Cancel RSVP
+              </button>
+            </form>
+          <% } %>
+        </article>
+      <% } %>
+    </div>
+  <% } %>
+</section>
