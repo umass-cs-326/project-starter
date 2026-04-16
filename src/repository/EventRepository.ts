@@ -15,6 +15,7 @@ export interface IEventRepository {
   getAllEvents(): Promise<Event[]>;
   getDashboardData(): Promise<EventDashboardData>;
   getEventsByOrganizer(organizerId: string): Promise<EventDashboardData>;
+  getArchivedEvents(category?: string): Promise<Event[]>
 }
 
 class InMemoryEventRepository implements IEventRepository {
@@ -78,10 +79,10 @@ class InMemoryEventRepository implements IEventRepository {
     return Array.from(this.events.values());
   }
 
-public async getAllEvents(): Promise<Event[]> {
-  // Converts the Map values into a simple array
-  return [...this.events.values()];
-}
+  public async getAllEvents(): Promise<Event[]> {
+    // Converts the Map values into a simple array
+    return [...this.events.values()];
+  }
 
   public async getDashboardData(): Promise<EventDashboardData> {
     const now = new Date();
@@ -114,6 +115,7 @@ public async getAllEvents(): Promise<Event[]> {
       past: [] 
     } as EventDashboardData);
   }
+
   public async getEventsByOrganizer(organizerId: string): Promise<EventDashboardData> {
     const allEvents = await this.getDashboardData();
 
@@ -124,6 +126,21 @@ public async getAllEvents(): Promise<Event[]> {
       past: allEvents.past.filter(e => e.organizerId === organizerId)
     };
   }
+
+  public async getArchivedEvents(category?: string): Promise<Event[]> {
+    const now = new Date();
+    let events = (await this.getAllEvents()).filter(e => {
+      const isPast = e.status === 'published' && new Date(e.endDatetime) < now;
+      const matchesCategory = !category || e.category === category;
+      return isPast && matchesCategory;
+    });
+
+    // reverse chronological order
+    return events.sort((a, b) => 
+      new Date(b.endDatetime).getTime() - new Date(a.endDatetime).getTime()
+    );
+  }
+
 }
 
 export function CreateInMemoryEventRepository(): IEventRepository {
