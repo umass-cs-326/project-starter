@@ -1,9 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { Err, Ok, type Result } from "../lib/result";
+import type { IUserRepository } from "../auth/UserRepository";
 import type { IEventRepository } from "../repository/EventRepository";
+<<<<<<< Updated upstream
 import type { Event, EventListFilters, EventListTimeframe, EventListViewData, EventDashboardData } from "../types/event";
 import * as Errors from "./errors";
 import type { AppError } from "./errors";
+=======
+import type { Event, EventDetailViewData, EventListFilters, EventListTimeframe, EventListViewData } from "../types/event";
+import {
+  EventNotFoundError,
+  InvalidEventStateTransitionError,
+  UnauthorizedEventLifecycleError,
+  ValidationError,
+  type EventError,
+  type EventLifecycleError,
+} from "./errors";
+>>>>>>> Stashed changes
 
 export interface CreateEventInput {
   title: string;
@@ -29,31 +42,39 @@ export interface IEventService {
   getEventById(
     eventId: string,
     actor: ActingUser,
-  ): Promise<Result<Event, AppError>>;
+  ): Promise<Result<Event, EventLifecycleError>>;
+  /**
+   * Feature 2: Looks up an event by ID and enriches it with the organizer's
+   * display name. Applies the same draft-visibility rule as getEventById.
+   */
+  getEventDetailById(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<EventDetailViewData, EventLifecycleError>>;
   createEvent(
     input: CreateEventInput,
     organizerId: string,
-  ): Promise<Result<Event, AppError>>;
+  ): Promise<Result<Event, EventError>>;
   editEvent(
     eventId: string,
     input: EditEventInput,
     actor: ActingUser,
-  ): Promise<Result<Event, AppError>>;
+  ): Promise<Result<Event, EventError | EventLifecycleError>>;
   publishEvent(
     eventId: string,
     actor: ActingUser,
-  ): Promise<Result<Event, AppError>>;
+  ): Promise<Result<Event, EventLifecycleError>>;
   cancelEvent(
     eventId: string,
     actor: ActingUser,
-  ): Promise<Result<Event, AppError>>;
-  getDashboardData(
-    actor: ActingUser
-  ): Promise<Result<EventDashboardData, Errors.AppError>>;
+  ): Promise<Result<Event, EventLifecycleError>>;
 }
 
 class EventService implements IEventService {
-  constructor(private readonly events: IEventRepository) {}
+  constructor(
+    private readonly events: IEventRepository,
+    private readonly users: IUserRepository | null = null,
+  ) {}
 
   private validateEventFields(input: CreateEventInput): Result<
     {
@@ -64,40 +85,40 @@ class EventService implements IEventService {
       startDatetime: Date;
       endDatetime: Date;
     },
-    AppError
+    EventError
   > {
     const title = input.title.trim();
     if (!title) {
-      return Err(Errors.ValidationError("Title is required."));
+      return Err(ValidationError("Title is required."));
     }
 
     const description = input.description.trim();
     if (!description) {
-      return Err(Errors.ValidationError("Description is required."));
+      return Err(ValidationError("Description is required."));
     }
 
     const location = input.location.trim();
     if (!location) {
-      return Err(Errors.ValidationError("Location is required."));
+      return Err(ValidationError("Location is required."));
     }
 
     const category = input.category.trim();
     if (!category) {
-      return Err(Errors.ValidationError("Category is required."));
+      return Err(ValidationError("Category is required."));
     }
 
     const startDatetime = new Date(input.startDatetime);
     if (Number.isNaN(startDatetime.getTime())) {
-      return Err(Errors.ValidationError("Start time is required."));
+      return Err(ValidationError("Start time is required."));
     }
 
     const endDatetime = new Date(input.endDatetime);
     if (Number.isNaN(endDatetime.getTime())) {
-      return Err(Errors.ValidationError("End time is required."));
+      return Err(ValidationError("End time is required."));
     }
 
     if (endDatetime <= startDatetime) {
-      return Err(Errors.ValidationError("End time must be after start time."));
+      return Err(ValidationError("End time must be after start time."));
     }
 
     return Ok({ title, description, location, category, startDatetime, endDatetime });
@@ -198,66 +219,66 @@ class EventService implements IEventService {
     );
   }
 
-  private getPublishTransitionError(event: Event): AppError | null {
+  private getPublishTransitionError(event: Event): EventLifecycleError | null {
     if (event.status === "draft") {
       return null;
     }
 
     if (event.status === "past") {
-      return Errors.InvalidEventStateTransitionError(
+      return InvalidEventStateTransitionError(
         "Past events cannot be published.",
       );
     }
 
     if (event.status === "cancelled") {
-      return Errors.InvalidEventStateTransitionError(
+      return InvalidEventStateTransitionError(
         "Cancelled events cannot be published.",
       );
     }
 
-    return Errors.InvalidEventStateTransitionError("Event is not in draft state.");
+    return InvalidEventStateTransitionError("Event is not in draft state.");
   }
 
-  private getCancelTransitionError(event: Event): AppError | null {
+  private getCancelTransitionError(event: Event): EventLifecycleError | null {
     if (event.status === "published") {
       return null;
     }
 
     if (event.status === "past") {
-      return Errors.InvalidEventStateTransitionError(
+      return InvalidEventStateTransitionError(
         "Past events cannot be cancelled.",
       );
     }
 
     if (event.status === "cancelled") {
-      return Errors.InvalidEventStateTransitionError(
+      return InvalidEventStateTransitionError(
         "Cancelled events cannot be cancelled again.",
       );
     }
 
-    return Errors.InvalidEventStateTransitionError(
+    return InvalidEventStateTransitionError(
       "Event is not in published state.",
     );
   }
 
-  private getEditStateError(event: Event): AppError | null {
+  private getEditStateError(event: Event): EventLifecycleError | null {
     if (event.status === "draft" || event.status === "published") {
       return null;
     }
 
     if (event.status === "cancelled") {
-      return Errors.InvalidEventStateTransitionError(
+      return InvalidEventStateTransitionError(
         "Cancelled events cannot be edited.",
       );
     }
 
     if (event.status === "past") {
-      return Errors.InvalidEventStateTransitionError(
+      return InvalidEventStateTransitionError(
         "Past events cannot be edited.",
       );
     }
 
-    return Errors.InvalidEventStateTransitionError("Event is not in an editable state.");
+    return InvalidEventStateTransitionError("Event is not in an editable state.");
   }
 
   private async transitionEvent(
@@ -265,16 +286,16 @@ class EventService implements IEventService {
     actor: ActingUser,
     targetStatus: "published" | "cancelled",
     unauthorizedMessage: string,
-    getTransitionError: (event: Event) => AppError | null,
-  ): Promise<Result<Event, AppError>> {
+    getTransitionError: (event: Event) => EventLifecycleError | null,
+  ): Promise<Result<Event, EventLifecycleError>> {
     const event = await this.events.findById(eventId);
 
     if (!event) {
-      return Err(Errors.EventNotFoundError("Event ID does not exist."));
+      return Err(EventNotFoundError("Event ID does not exist."));
     }
 
     if (!this.canManageEvent(actor, event)) {
-      return Err(Errors.UnauthorizedEventLifecycleError(unauthorizedMessage));
+      return Err(UnauthorizedEventLifecycleError(unauthorizedMessage));
     }
 
     const transitionError = getTransitionError(event);
@@ -285,7 +306,7 @@ class EventService implements IEventService {
     const updatedEvent = await this.events.updateStatusById(event.id, targetStatus);
 
     if (!updatedEvent) {
-      return Err(Errors.EventNotFoundError("Event ID does not exist."));
+      return Err(EventNotFoundError("Event ID does not exist."));
     }
 
     return Ok(updatedEvent);
@@ -294,16 +315,16 @@ class EventService implements IEventService {
   async getEventById(
     eventId: string,
     actor: ActingUser,
-  ): Promise<Result<Event, AppError>> {
+  ): Promise<Result<Event, EventLifecycleError>> {
     const event = await this.events.findById(eventId);
 
     if (!event) {
-      return Err(Errors.EventNotFoundError("Event ID does not exist."));
+      return Err(EventNotFoundError("Event ID does not exist."));
     }
 
     if (event.status === "draft" && !this.canManageEvent(actor, event)) {
       return Err(
-        Errors.UnauthorizedEventLifecycleError(
+        UnauthorizedEventLifecycleError(
           "Acting user is not permitted to view this draft event.",
         ),
       );
@@ -312,12 +333,34 @@ class EventService implements IEventService {
     return Ok(event);
   }
 
+  async getEventDetailById(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<EventDetailViewData, EventLifecycleError>> {
+    const eventResult = await this.getEventById(eventId, actor);
+    if (eventResult.ok === false) {
+      return eventResult;
+    }
+
+    const event = eventResult.value;
+    let organizerName = "Unknown Organizer";
+
+    if (this.users) {
+      const userResult = await this.users.findById(event.organizerId);
+      if (userResult.ok && userResult.value) {
+        organizerName = userResult.value.displayName;
+      }
+    }
+
+    return Ok({ event, organizerName });
+  }
+
   async createEvent(
     input: CreateEventInput,
     organizerId: string,
-  ): Promise<Result<Event, AppError>> {
+  ): Promise<Result<Event, EventError>> {
     if (!organizerId.trim()) {
-      return Err(Errors.ValidationError("Organizer is required."));
+      return Err(ValidationError("Organizer is required."));
     }
 
     const fieldsResult = this.validateEventFields(input);
@@ -351,16 +394,16 @@ class EventService implements IEventService {
     eventId: string,
     input: EditEventInput,
     actor: ActingUser,
-  ): Promise<Result<Event,  AppError>> {
+  ): Promise<Result<Event, EventError | EventLifecycleError>> {
     const event = await this.events.findById(eventId);
 
     if (!event) {
-      return Err(Errors.EventNotFoundError("Event ID does not exist."));
+      return Err(EventNotFoundError("Event ID does not exist."));
     }
 
     if (!this.canManageEvent(actor, event)) {
       return Err(
-        Errors.UnauthorizedEventLifecycleError(
+        UnauthorizedEventLifecycleError(
           "Acting user is not permitted to edit this event.",
         ),
       );
@@ -379,7 +422,7 @@ class EventService implements IEventService {
     const updatedEvent = await this.events.updateById(eventId, fieldsResult.value);
 
     if (!updatedEvent) {
-      return Err(Errors.EventNotFoundError("Event ID does not exist."));
+      return Err(EventNotFoundError("Event ID does not exist."));
     }
 
     return Ok(updatedEvent);
@@ -388,7 +431,7 @@ class EventService implements IEventService {
   async publishEvent(
     eventId: string,
     actor: ActingUser,
-  ): Promise<Result<Event, AppError>> {
+  ): Promise<Result<Event, EventLifecycleError>> {
     return this.transitionEvent(
       eventId,
       actor,
@@ -401,7 +444,7 @@ class EventService implements IEventService {
   async cancelEvent(
     eventId: string,
     actor: ActingUser,
-  ): Promise<Result<Event, AppError>> {
+  ): Promise<Result<Event, EventLifecycleError>> {
     return this.transitionEvent(
       eventId,
       actor,
@@ -410,6 +453,7 @@ class EventService implements IEventService {
       (event) => this.getCancelTransitionError(event),
     );
   }
+<<<<<<< Updated upstream
 
   async getDashboardData(
     actor: ActingUser
@@ -432,8 +476,13 @@ class EventService implements IEventService {
       return Err(Errors.DatabaseError("An error occurred while fetching dashboard data."));
     }
   }
+=======
+>>>>>>> Stashed changes
 }
 
-export function CreateEventService(events: IEventRepository): IEventService {
-  return new EventService(events);
+export function CreateEventService(
+  events: IEventRepository,
+  users: IUserRepository | null = null,
+): IEventService {
+  return new EventService(events, users);
 }

@@ -21,7 +21,7 @@ export function createComposedApp(logger?: ILoggingService): IApp {
   const adminUserService = CreateAdminUserService(authUsers, passwordHasher);
   const authController = CreateAuthController(authService, adminUserService, resolvedLogger);
   const eventRepository = CreateInMemoryEventRepository();
-  const eventService = CreateEventService(eventRepository);
+  const eventService = CreateEventService(eventRepository, authUsers);
   const eventController = CreateEventController(eventService, resolvedLogger);
 
   return CreateApp(authController, eventController, resolvedLogger);
