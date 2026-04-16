@@ -12,7 +12,8 @@ export interface IEventRepository {
   updateById(id: string, updates: EventUpdateInput): Promise<Event | undefined>;
   updateStatusById(id: string, status: EventStatus): Promise<Event | undefined>;
   findAll(): Promise<Event[]>;
-  getAllEvents(): Promise<EventDashboardData>;
+  getAllEvents(): Promise<Event[]>;
+  getDashboardData(): Promise<EventDashboardData>;
   getEventsByOrganizer(organizerId: string): Promise<EventDashboardData>;
 }
 
@@ -76,10 +77,18 @@ class InMemoryEventRepository implements IEventRepository {
   async findAll(): Promise<Event[]> {
     return Array.from(this.events.values());
   }
-  public async getAllEvents(): Promise<EventDashboardData> {
+
+public async getAllEvents(): Promise<Event[]> {
+  // Converts the Map values into a simple array
+  return [...this.events.values()];
+}
+
+  public async getDashboardData(): Promise<EventDashboardData> {
     const now = new Date();
 
-    return [...this.events.values()].reduce((acc, event) => {
+    const allEvents = await this.getAllEvents();
+
+    return allEvents.reduce((acc, event) => {
       const eventDate = new Date(event.endDatetime);
 
       if (event.status === 'draft') {
@@ -106,7 +115,7 @@ class InMemoryEventRepository implements IEventRepository {
     } as EventDashboardData);
   }
   public async getEventsByOrganizer(organizerId: string): Promise<EventDashboardData> {
-    const allEvents = await this.getAllEvents();
+    const allEvents = await this.getDashboardData();
 
     return {
       drafts: allEvents.drafts.filter(e => e.organizerId === organizerId),
