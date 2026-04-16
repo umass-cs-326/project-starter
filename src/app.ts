@@ -419,6 +419,26 @@ class ExpressApp implements IApp {
       }),
     );
 
+    this.app.get(
+    "/archive",
+    asyncHandler(async (req, res) => {
+      // 1. Ensure the user is logged in
+      if (!this.requireAuthenticated(req, res)) {
+        return;
+      }
+
+      // 2. Extract query parameters with type safety
+      const category = typeof req.query.category === "string" ? req.query.category : "";
+
+      // 3. Call the controller using the established pattern
+      await this.eventController.showEventArchive(
+        res,
+        touchAppSession(sessionStore(req)),
+        category
+      );
+    }),
+  );
+
     // ── Error handler ────────────────────────────────────────────────
 
     this.app.use((err: unknown, _req: Request, res: Response, _next: (value?: unknown) => void) => {
