@@ -2,21 +2,25 @@ import { randomUUID } from "node:crypto";
 import { Err, Ok, type Result } from "../lib/result";
 import type { IUserRepository } from "../auth/UserRepository";
 import type { IEventRepository } from "../repository/EventRepository";
-<<<<<<< Updated upstream
-import type { Event, EventListFilters, EventListTimeframe, EventListViewData, EventDashboardData } from "../types/event";
-import * as Errors from "./errors";
-import type { AppError } from "./errors";
-=======
-import type { Event, EventDetailViewData, EventListFilters, EventListTimeframe, EventListViewData } from "../types/event";
+import type {
+  Event,
+  EventDetailViewData,
+  EventListFilters,
+  EventListTimeframe,
+  EventListViewData,
+  OrganizerDashboardData,
+} from "../types/event";
 import {
+  DatabaseError,
   EventNotFoundError,
   InvalidEventStateTransitionError,
+  UnauthorizedUserError,
   UnauthorizedEventLifecycleError,
   ValidationError,
+  type AppError,
   type EventError,
   type EventLifecycleError,
 } from "./errors";
->>>>>>> Stashed changes
 
 export interface CreateEventInput {
   title: string;
@@ -68,6 +72,9 @@ export interface IEventService {
     eventId: string,
     actor: ActingUser,
   ): Promise<Result<Event, EventLifecycleError>>;
+  getDashboardData(
+    actor: ActingUser,
+  ): Promise<Result<OrganizerDashboardData, AppError>>;
 }
 
 class EventService implements IEventService {
@@ -453,31 +460,25 @@ class EventService implements IEventService {
       (event) => this.getCancelTransitionError(event),
     );
   }
-<<<<<<< Updated upstream
-
   async getDashboardData(
-    actor: ActingUser
-  ): Promise<Result<EventDashboardData, AppError>> {
-    
+    actor: ActingUser,
+  ): Promise<Result<OrganizerDashboardData, AppError>> {
     if (actor.role === "member") {
-      return Err(
-        Errors.UnauthorizedUserError("Members do not have access to the dashboard.")
-      );
+      return Err(UnauthorizedUserError("Members do not have access to the dashboard."));
     }
 
     try {
-      const data = (actor.role === "admin") 
-      ? await this.events.getDashboardData() 
-      : await this.events.getEventsByOrganizer(actor.userId);
+      const data =
+        actor.role === "admin"
+          ? await this.events.getDashboardData()
+          : await this.events.getEventsByOrganizer(actor.userId);
 
       return Ok(data);
     } catch (error) {
-      // repository failure
-      return Err(Errors.DatabaseError("An error occurred while fetching dashboard data."));
+      void error;
+      return Err(DatabaseError("An error occurred while fetching dashboard data."));
     }
   }
-=======
->>>>>>> Stashed changes
 }
 
 export function CreateEventService(

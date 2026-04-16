@@ -2,7 +2,7 @@ import type { Response } from "express";
 import type { IAppBrowserSession } from "../session/AppSession";
 import type { ILoggingService } from "../service/LoggingService";
 import type { ActingUser, CreateEventInput, IEventService } from "./EventService";
-import type { EventError, EventLifecycleError } from "./errors";
+import type { AppError, EventError, EventLifecycleError } from "./errors";
 import type { EventListTimeframe } from "../types/event";
 
 export interface EventFormValues {
@@ -47,6 +47,23 @@ export interface IEventController {
     eventId: string,
     session: IAppBrowserSession,
   ): Promise<void>;
+  showEditEventForm(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+    formValues?: EventFormValues,
+    pageError?: string | null,
+  ): Promise<void>;
+  editEventFromForm(
+    res: Response,
+    eventId: string,
+    input: EventFormValues,
+    session: IAppBrowserSession,
+  ): Promise<void>;
+  showEventDashboard(
+    res: Response,
+    session: IAppBrowserSession,
+  ): Promise<void>;
 }
 
 const EMPTY_FORM_VALUES: EventFormValues = {
@@ -78,6 +95,29 @@ class EventController implements IEventController {
     }
 
     if (error.name === "UnauthorizedEventLifecycleError") {
+      return 403;
+    }
+
+    if (error.name === "InvalidEventStateTransitionError") {
+      return 400;
+    }
+
+    return 500;
+  }
+
+  private mapErrorToStatus(error: AppError): number {
+    if (error.name === "ValidationError") {
+      return 400;
+    }
+
+    if (error.name === "EventNotFoundError") {
+      return 404;
+    }
+
+    if (
+      error.name === "UnauthorizedEventLifecycleError" ||
+      error.name === "UnauthorizedUserError"
+    ) {
       return 403;
     }
 
@@ -469,29 +509,34 @@ class EventController implements IEventController {
   }
 
   async showEventDashboard(
-    res: Response, 
-    session: IAppBrowserSession
+    res: Response,
+    session: IAppBrowserSession,
   ): Promise<void> {
     const actor = this.resolveActingUser(session);
-    
+
     if (!actor) {
-      return res.status(401).render("partials/error", { message: "Please log in." });
+      res.status(401).render("partials/error", {
+        message: "Please log in.",
+        layout: false,
+      });
+      return;
     }
 
     const eventsData = await this.service.getDashboardData(actor);
 
     if (eventsData.ok === false) {
       const status = this.mapErrorToStatus(eventsData.value);
-      return res.status(status).render("partials/error", { 
-        message: eventsData.value.message 
+      res.status(status).render("partials/error", {
+        message: eventsData.value.message,
+        layout: false,
       });
+      return;
     }
 
-    // Render the dashboard with the grouped data
     res.render("events/partials/dashboard", {
       session,
-      dashboardData: eventsData.value, // { drafts, published, cancelled, past }
-      isAdmin: actor.role === "admin"
+      dashboardData: eventsData.value,
+      isAdmin: actor.role === "admin",
     });
   }
 }
