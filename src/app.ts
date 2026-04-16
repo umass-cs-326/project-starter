@@ -3,6 +3,7 @@ import express, { Request, RequestHandler, Response } from "express";
 import session from "express-session";
 import Layouts from "express-ejs-layouts";
 import { IAuthController } from "./auth/AuthController";
+import type { IEventListController } from "./features/EventList/EventListController";
 import {
   AuthenticationRequired,
   AuthorizationRequired,
@@ -17,6 +18,15 @@ import {
   touchAppSession,
 } from "./session/AppSession";
 import { ILoggingService } from "./service/LoggingService";
+import { CreateInMemoryEventEditingRepository } from "./features/EventEditing/EventEditingRepository";
+import { CreateEventEditingService } from "./features/EventEditing/EventEditingService";
+import { CreateEventEditingController } from "./features/EventEditing/EventEditingController";
+import { CreateInMemoryRsvpToggleRepository } from "./features/RsvpToggle/RsvpToggleRepository";
+import { CreateRsvpToggleService } from "./features/RsvpToggle/RsvpToggleService";
+import { CreateRsvpToggleController } from "./features/RsvpToggle/RsvpToggleController";
+import { createInMemoryEventRepository } from "./features/CreateEvent/repository/InMemoryEventRepository";
+import { createEventService } from "./features/CreateEvent/service/EventService";
+import { createEventController } from "./features/CreateEvent/controller/EventController";
 
 type AsyncRequestHandler = RequestHandler;
 
@@ -35,6 +45,7 @@ class ExpressApp implements IApp {
 
   constructor(
     private readonly authController: IAuthController,
+    private readonly eventListController: IEventListController,
     private readonly logger: ILoggingService,
   ) {
     this.app = express();
@@ -252,6 +263,112 @@ class ExpressApp implements IApp {
         res.render("home", { session: browserSession, pageError: null });
       }),
     );
+    // ── Event List route ─────────────────────────────────────────────────
+
+    this.app.get(
+      "/events",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        await this.eventListController.showEventList(req, res);
+      }),
+    );
+
+    // ── Event Editing routes ─────────────────────────────────────────────
+
+const eventEditingRepo = CreateInMemoryEventEditingRepository();
+const eventEditingService = CreateEventEditingService(eventEditingRepo);
+const eventEditingController = CreateEventEditingController(eventEditingService);
+
+this.app.get(
+  "/events/:eventId/edit",
+  asyncHandler(async (req, res) => {
+    if (!this.requireRole(req, res, ["admin", "staff"], "Only organizers and admins can edit events.")) {
+      return;
+    }
+    await eventEditingController.showEditForm(req, res);
+  }),
+);
+
+this.app.post(
+  "/events/:eventId/edit",
+  asyncHandler(async (req, res) => {
+    if (!this.requireRole(req, res, ["admin", "staff"], "Only organizers and admins can edit events.")) {
+      return;
+    }
+    await eventEditingController.submitEditForm(req, res);
+  }),
+);
+// ── RSVP Toggle routes ───────────────────────────────────────────────
+
+const rsvpToggleRepo = CreateInMemoryRsvpToggleRepository();
+const rsvpToggleService = CreateRsvpToggleService(rsvpToggleRepo);
+const rsvpToggleController = CreateRsvpToggleController(rsvpToggleService);
+
+this.app.post(
+  "/events/:eventId/rsvp",
+  asyncHandler(async (req, res) => {
+    if (!this.requireAuthenticated(req, res)) {
+      return;
+    }
+    await rsvpToggleController.toggleRsvp(req, res);
+  }),
+);
+
+this.app.get(
+  "/events/:eventId/rsvp/status",
+  asyncHandler(async (req, res) => {
+    if (!this.requireAuthenticated(req, res)) {
+      return;
+    }
+    await rsvpToggleController.getRsvpStatus(req, res);
+  }),
+);
+
+// Event Creation Routes
+const eventRepository = createInMemoryEventRepository();
+const eventService = createEventService(eventRepository);
+const eventController = createEventController(eventService, this.logger);
+
+this.app.get(
+  "/events/new",
+  asyncHandler(async (req, res) => {
+    if (!this.requireAuthenticated(req, res)) {
+      return;
+    }
+    if (!this.requireRole(req, res, ["admin", "staff"], "Only organizers and admins can create events.")) {
+      return;
+    }
+    eventController.renderCreateEventPage(res);
+  }),
+);
+
+this.app.post(
+  "/events/new",
+  asyncHandler(async (req, res) => {
+    if (!this.requireAuthenticated(req, res)) {
+      return;
+    }
+
+    if (!this.requireRole(req, res, ["admin", "staff"], "Only organizers and admins can create events.")) {
+      return;
+    }
+
+    const { title, description, location, startDatetime, endDatetime, category, capacity } = req.body;
+
+    await eventController.create(
+      res,
+      touchAppSession(sessionStore(req)),
+      title,
+      description,
+      location,
+      new Date(startDatetime),
+      new Date(endDatetime),
+      category,
+      capacity ? parseInt(capacity) : undefined,
+    ); 
+  }),
+);
+
 
     // ── Error handler ────────────────────────────────────────────────
 
@@ -272,7 +389,8 @@ class ExpressApp implements IApp {
 
 export function CreateApp(
   authController: IAuthController,
+  eventListController: IEventListController,
   logger: ILoggingService,
 ): IApp {
-  return new ExpressApp(authController, logger);
+  return new ExpressApp(authController, eventListController, logger);
 }
