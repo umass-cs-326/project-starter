@@ -17,6 +17,8 @@ import {
   touchAppSession,
 } from "./session/AppSession";
 import { ILoggingService } from "./service/LoggingService";
+import { IEventController } from "./controller/EventController";
+import { IRsvpController } from "./controller/RsvpController";
 
 type AsyncRequestHandler = RequestHandler;
 
@@ -36,6 +38,8 @@ class ExpressApp implements IApp {
   constructor(
     private readonly authController: IAuthController,
     private readonly logger: ILoggingService,
+    private readonly controller: IEventController,
+    private readonly rsvpController: IRsvpController,
   ) {
     this.app = express();
     this.registerMiddleware();
@@ -170,6 +174,7 @@ class ExpressApp implements IApp {
       }),
     );
 
+
     // ── Admin routes ─────────────────────────────────────────────────
 
     this.app.get(
@@ -253,6 +258,143 @@ class ExpressApp implements IApp {
       }),
     );
 
+    // ── Event Routes ────────────────────────────────────────────────
+    this.app.post(
+      "/events/new",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        const browserSession = recordPageView(sessionStore(req));
+        await this.controller.createFromForm(
+          res,
+          browserSession,
+          req.body.title,
+          req.body.description,
+          req.body.category,
+          req.body.location,
+          req.body.startDate,
+          req.body.endDate,
+          req.body.maxCapacity,
+        );
+      }),
+    );
+
+    this.app.get(
+      "/events/new",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        const browserSession = recordPageView(sessionStore(req));
+        await this.controller.showCreateForm(res, browserSession);
+      }),
+    );
+
+    this.app.get(
+      "/events/filter",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+
+        const session = touchAppSession(sessionStore(req));
+        const category = typeof req.query.category === "string" ? req.query.category : "";
+        const startAfter = typeof req.query.startAfter === "string" ? req.query.startAfter : "";
+
+        await this.controller.filterEvents(res, session, category, startAfter);
+      }),
+);
+
+    this.app.get(
+      "/dashboard/organizer",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        const browserSession = recordPageView(sessionStore(req));
+        await this.controller.displayOrganizerDashboard(res, browserSession);
+      }),
+    );
+
+    this.app.get( "/events/:id", asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return; // not authenticated
+        await this.controller.showEventDetails(res, recordPageView(sessionStore(req)), Number(req.params.id));
+      })
+    );
+
+    this.app.get(
+      "/events",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+      
+        const session = touchAppSession(sessionStore(req));
+        const query = typeof req.query.q === "string" ? req.query.q : "";
+      
+        await this.controller.searchEvents(res, session, query);
+
+        this.app.post(
+  "/events/:id/publish",
+  asyncHandler(async (req, res) => {
+    if (!this.requireAuthenticated(req, res)) return;
+
+    await this.controller.publishEvent(
+      res,
+      recordPageView(sessionStore(req)),
+      Number(req.params.id),
+    );
+  }),
+);
+
+        this.app.post(
+          "/events/:id/cancel",
+          asyncHandler(async (req, res) => {
+            if (!this.requireAuthenticated(req, res)) return;
+
+            await this.controller.cancelEvent(
+              res,
+              recordPageView(sessionStore(req)),
+              Number(req.params.id),
+             );
+            }),
+          );
+        })
+    );
+    // ── RSVP Routes ────────────────────────────────────────────────
+    this.app.post(
+      "/events/:id/rsvp",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) {
+          res.status(401).render("partials/error", {
+            message: AuthenticationRequired("Please log in to continue.").message,
+            layout: false,
+          });
+          return;
+        }
+
+        await this.rsvpController.toggleFromRequest(res, {
+          eventIdRaw: typeof req.params.id === "string" ? req.params.id : "",
+          userId: currentUser.userId,
+        });
+      }),
+    );
+
+    this.app.get(
+      "/events/:id/attendees",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) {
+          res.status(401).render("partials/error", {
+            message: AuthenticationRequired("Please log in to continue.").message,
+            layout: false,
+          });
+          return;
+        }
+
+        await this.rsvpController.attendeeListFromRequest(res, {
+          eventIdRaw: typeof req.params.id === "string" ? req.params.id : "",
+          requesterId: currentUser.userId,
+        });
+      }),
+    );
+
     // ── Error handler ────────────────────────────────────────────────
 
     this.app.use((err: unknown, _req: Request, res: Response, _next: (value?: unknown) => void) => {
@@ -273,6 +415,8 @@ class ExpressApp implements IApp {
 export function CreateApp(
   authController: IAuthController,
   logger: ILoggingService,
+  controller: IEventController,
+  rsvpController: IRsvpController,
 ): IApp {
-  return new ExpressApp(authController, logger);
+  return new ExpressApp(authController, logger, controller, rsvpController);
 }

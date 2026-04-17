@@ -1,0 +1,167 @@
+<style>
+  .event-details-container {
+    max-width: 850px;
+    margin: 40px auto;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    line-height: 1.6;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 20px;
+    padding: 40px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+  }
+
+  .detail-box {
+    background: #f8fafc;
+    border: 1px solid #edf2f7;
+    border-radius: 12px;
+    padding: 15px 20px;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .detail-box:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    border-color: #cbd5e0;
+  }
+
+  .detail-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .detail-value {
+    font-size: 1rem;
+    color: #1e293b;
+    font-weight: 500;
+  }
+
+  .category-badge {
+    background: #dcfce7;
+    color: #166534;
+    padding: 6px 14px;
+    border-radius: 99px;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  .btn {
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.2s;
+    cursor: pointer;
+    border: none;
+    display: inline-block;
+  }
+
+  .btn-home { color: #64748b; font-size: 0.9rem; }
+  .btn-home:hover { color: #1e293b; }
+
+  .btn-rsvp { background: #2563eb; color: white; }
+  .btn-rsvp:hover { background: #1d4ed8; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); }
+
+  .btn-edit { background: white; color: #475569; border: 1px solid #cbd5e0; }
+  .btn-edit:hover { background: #f1f5f9; }
+
+  .btn-cancel { background: #ef4444; color: white; }
+  .btn-cancel:hover { background: #dc2626; }
+
+  .description-area {
+    background: #fff;
+    border-left: 4px solid #e2e8f0;
+    padding: 20px;
+    margin: 30px 0;
+    color: #475569;
+    font-size: 1.05rem;
+  }
+</style>
+
+<div class="event-details-container">
+  <!-- Header Section -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px;">
+    <div>
+      <h1 style="font-size: 2.75rem; margin: 0 0 15px 0; color: #0f172a; letter-spacing: -0.02em;"><%= event.title %></h1>
+      <span class="category-badge"><%= event.category %></span>
+    </div>
+    <a href="/events" class="btn-home">&larr; Back to Events</a>
+  </div>
+
+  <!-- Details Grid -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 30px;">
+    <div class="detail-box">
+      <span class="detail-label">Status</span>
+      <span class="detail-value"><%= event.status %></span>
+    </div>
+    <div class="detail-box">
+      <span class="detail-label">Date</span>
+      <span class="detail-value">📅 <%= event.startDate.toDateString() %></span>
+    </div>
+    <div class="detail-box">
+      <span class="detail-label">Time</span>
+      <span class="detail-value">⏰ <%= event.startDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) %> – <%= event.endDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) %></span>
+    </div>
+    <div class="detail-box">
+      <span class="detail-label">Location</span>
+      <span class="detail-value">📍 <%= event.location %></span>
+    </div>
+    <div class="detail-box">
+      <span class="detail-label">Organizer</span>
+      <span class="detail-value">👤 <%= event.organizerName %></span>
+    </div>
+    <div class="detail-box">
+      <span class="detail-label">Attendance</span>
+      <span class="detail-value">🎟️ <%= attendingCount %> / <%= event.maxCapacity %></span>
+    </div>
+  </div>
+
+  <!-- Description Section -->
+  <div class="description-area">
+    <h4 style="margin-top:0; color: #1e293b; font-size: 1.1rem;">About this event</h4>
+    <%= event.description %>
+  </div>
+
+  <!-- Bottom Actions -->
+  <div style="display: flex; justify-content: space-between; align-items: center; border-top: 2px solid #f1f5f9; padding-top: 30px;">
+    <div>
+      <% if (isDraft) { %>
+        <span style="color: #92400e; background: #fef3c7; padding: 8px 16px; border-radius: 8px; font-size: 0.9rem; font-weight: 600;">⚠️ Draft Mode</span>
+      <% } %>
+    </div>
+    
+    <div style="display: flex; gap: 12px; align-items: center;">
+      <% if (canRSVP) { %>
+        <% if (attendingCount >= event.maxCapacity) { %>
+          <span style="background: #94a3b8; color: white; padding: 12px 24px; border-radius: 10px; font-weight: bold; cursor: not-allowed;">Sold Out</span>
+        <% } else { %>
+          <form method="POST" action="/events/<%= event.id %>/rsvp" style="margin: 0;">
+            <button type="submit" class="btn btn-rsvp">RSVP Now</button>
+          </form>
+        <% } %>
+      <% } %>
+
+      <% if (canEdit) { %>
+        <a href="/events/<%= event.id %>/edit" class="btn btn-edit">Edit Event</a>
+      <% } %>
+
+      <% if (event.status === "draft") { %>
+          <form method="POST" action="/events/<%= event.id %>/publish" style="margin: 0;">
+            <button type="submit" class="btn btn-rsvp">Publish Event</button>
+          </form>
+        <% } %>
+        
+      <% if (canCancel) { %>
+        <form method="POST" action="/events/<%= event.id %>/cancel" style="margin: 0;" onsubmit="return confirm('Are you sure?');">
+          <button type="submit" class="btn btn-cancel">Cancel Event</button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+</div>
