@@ -110,10 +110,13 @@ function createLifecycleTestApp() {
     async showEventDashboard(res) {
       res.status(200).send("event-dashboard");
     },
+    async showEventArchive(res) {
+      res.status(200).send("event-archive");
+    },
   };
 
   return {
-    app: CreateApp(authController, eventController, createNoopLogger()).getExpressApp(),
+    app: CreateApp(authController, eventController, null, createNoopLogger()).getExpressApp(),
     detailCalls,
     publishCalls,
     cancelCalls,
