@@ -48,3 +48,13 @@ export interface EventListViewData {
   filters: EventListFilters;
   availableCategories: string[];
 }
+
+/**
+ * Feature 2: View model returned by getEventDetailById.
+ * Enriches the core Event with the organizer's display name
+ * so the detail template does not need a separate user lookup.
+ */
+export interface EventDetailViewData {
+  event: Event;
+  organizerName: string;
+}
