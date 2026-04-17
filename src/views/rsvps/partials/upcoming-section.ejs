@@ -35,7 +35,7 @@
             at <%= event.startDatetime.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) %>
           </div>
 
-          <% if (rsvp.status === 'attending' || rsvp.status === 'waitlisted') { %>
+          <% if (rsvp.status === 'going' || rsvp.status === 'waitlisted') { %>
             <form
               method="post"
               action="/dashboard/rsvps/<%= encodeURIComponent(rsvp.id) %>/cancel"
