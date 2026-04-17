@@ -12,7 +12,7 @@ import {
 
 export interface IRsvpService {
   /**
-   * Returns the member's RSVP dashboard data: upcoming RSVPs (attending or
+   * Returns the member's RSVP dashboard data: upcoming RSVPs (going or
    * waitlisted for future published events, sorted ASC) and past/cancelled
    * RSVPs (sorted DESC by event start time).
    *
@@ -40,13 +40,13 @@ class RsvpService implements IRsvpService {
   ) {}
 
   /**
-   * An RSVP is "upcoming" when the member has an active status (attending or
+   * An RSVP is "upcoming" when the member has an active status (going or
    * waitlisted), the event is published, and the event has not yet started.
    */
   private isUpcomingRsvp(entry: RsvpWithEvent, now: Date): boolean {
     const { rsvp, event } = entry;
     return (
-      (rsvp.status === "attending" || rsvp.status === "waitlisted") &&
+      (rsvp.status === "going" || rsvp.status === "waitlisted") &&
       event.status === "published" &&
       event.startDatetime.getTime() >= now.getTime()
     );

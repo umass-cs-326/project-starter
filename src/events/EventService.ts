@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Err, Ok, type Result } from "../lib/result";
 import type { IEventRepository } from "../repository/EventRepository";
-import type { Event, EventListFilters, EventListTimeframe, EventListViewData, EventDashboardData } from "../types/event";
+import type { IUserRepository } from "../auth/UserRepository";
+import type { Event, EventListFilters, EventListTimeframe, EventListViewData, EventDashboardData, EventDetailViewData } from "../types/event";
 import * as Errors from "./errors";
 import type { AppError } from "./errors";
 
@@ -51,10 +52,21 @@ export interface IEventService {
     actor: ActingUser
   ): Promise<Result<EventDashboardData, Errors.AppError>>;
   getArchive(category?: string): Promise<Result<Event[], AppError>>;
+  /**
+   * Feature 2: Looks up an event by ID and enriches it with the organizer's
+   * display name. Returns EventDetailViewData on success.
+   */
+  getEventDetailById(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<EventDetailViewData, AppError>>;
 }
 
 class EventService implements IEventService {
-  constructor(private readonly events: IEventRepository) {}
+  constructor(
+    private readonly events: IEventRepository,
+    private readonly users: IUserRepository | null = null,
+  ) {}
 
   private validateEventFields(input: CreateEventInput): Result<
     {
@@ -460,8 +472,34 @@ class EventService implements IEventService {
       const events = await this.events.getArchivedEvents(category);
       return Ok(events);
     }
+
+  async getEventDetailById(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<EventDetailViewData, AppError>> {
+    eventId = eventId.trim();
+    const eventResult = await this.getEventById(eventId, actor);
+    if (eventResult.ok === false) {
+      return eventResult;
+    }
+
+    const event = eventResult.value;
+    let organizerName = "Unknown Organizer";
+
+    if (this.users) {
+      const userResult = await this.users.findById(event.organizerId);
+      if (userResult.ok && userResult.value) {
+        organizerName = userResult.value.displayName || "Unknown Organizer";
+      }
+    }
+
+    return Ok({ event, organizerName });
+  }
 }
 
-export function CreateEventService(events: IEventRepository): IEventService {
-  return new EventService(events);
+export function CreateEventService(
+  events: IEventRepository,
+  users: IUserRepository | null = null,
+): IEventService {
+  return new EventService(events, users);
 }
