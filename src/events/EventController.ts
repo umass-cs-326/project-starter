@@ -341,12 +341,12 @@ class EventController implements IEventController {
       return;
     }
 
-    const result = await this.service.getEventById(eventId, actor);
+    const result = await this.service.getEventDetailById(eventId, actor);
 
     if (result.ok === false) {
       const status = this.mapErrorToStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
-      log.call(this.logger, `Load event detail failed: ${result.value.message}`);
+      log.call(this.logger, `Load event detail failed for event "${eventId}": ${result.value.message}`);
       res.status(status).render("partials/error", {
         message: result.value.message,
         layout: false,
@@ -354,10 +354,11 @@ class EventController implements IEventController {
       return;
     }
 
-    const event: Event = result.value;
+    const { event, organizerName } = result.value;
     res.render("events/detail", {
       session,
       event,
+      organizerName,
       pageError: null,
     });
   }
