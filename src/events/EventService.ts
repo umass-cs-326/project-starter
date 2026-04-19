@@ -1,0 +1,439 @@
+import { randomUUID } from "node:crypto";
+import { Err, Ok, type Result } from "../lib/result";
+import type { IEventRepository } from "../repository/EventRepository";
+import type { Event, EventListFilters, EventListTimeframe, EventListViewData, EventDashboardData } from "../types/event";
+import * as Errors from "./errors";
+import type { AppError } from "./errors";
+
+export interface CreateEventInput {
+  title: string;
+  description: string;
+  location: string;
+  category: string;
+  startDatetime: string;
+  endDatetime: string;
+}
+
+export type EditEventInput = CreateEventInput;
+
+export interface ActingUser {
+  userId: string;
+  role: "member" | "organizer" | "admin";
+}
+
+export interface IEventService {
+  listPublishedEvents(
+    filters: { category: string; timeframe: string },
+    now?: Date,
+  ): Promise<Result<EventListViewData, never>>;
+  getEventById(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, AppError>>;
+  createEvent(
+    input: CreateEventInput,
+    organizerId: string,
+  ): Promise<Result<Event, AppError>>;
+  editEvent(
+    eventId: string,
+    input: EditEventInput,
+    actor: ActingUser,
+  ): Promise<Result<Event, AppError>>;
+  publishEvent(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, AppError>>;
+  cancelEvent(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, AppError>>;
+  getDashboardData(
+    actor: ActingUser
+  ): Promise<Result<EventDashboardData, Errors.AppError>>;
+}
+
+class EventService implements IEventService {
+  constructor(private readonly events: IEventRepository) {}
+
+  private validateEventFields(input: CreateEventInput): Result<
+    {
+      title: string;
+      description: string;
+      location: string;
+      category: string;
+      startDatetime: Date;
+      endDatetime: Date;
+    },
+    AppError
+  > {
+    const title = input.title.trim();
+    if (!title) {
+      return Err(Errors.ValidationError("Title is required."));
+    }
+
+    const description = input.description.trim();
+    if (!description) {
+      return Err(Errors.ValidationError("Description is required."));
+    }
+
+    const location = input.location.trim();
+    if (!location) {
+      return Err(Errors.ValidationError("Location is required."));
+    }
+
+    const category = input.category.trim();
+    if (!category) {
+      return Err(Errors.ValidationError("Category is required."));
+    }
+
+    const startDatetime = new Date(input.startDatetime);
+    if (Number.isNaN(startDatetime.getTime())) {
+      return Err(Errors.ValidationError("Start time is required."));
+    }
+
+    const endDatetime = new Date(input.endDatetime);
+    if (Number.isNaN(endDatetime.getTime())) {
+      return Err(Errors.ValidationError("End time is required."));
+    }
+
+    if (endDatetime <= startDatetime) {
+      return Err(Errors.ValidationError("End time must be after start time."));
+    }
+
+    return Ok({ title, description, location, category, startDatetime, endDatetime });
+  }
+
+  private normalizeTimeframe(timeframe: string): EventListTimeframe {
+    if (timeframe === "week" || timeframe === "weekend") {
+      return timeframe;
+    }
+
+    return "all";
+  }
+
+  private isUpcoming(event: Event, now: Date): boolean {
+    return event.startDatetime.getTime() >= now.getTime();
+  }
+
+  private isWithinWeek(event: Event, now: Date): boolean {
+    const weekEnd = now.getTime() + 7 * 24 * 60 * 60 * 1000;
+    const start = event.startDatetime.getTime();
+    return start >= now.getTime() && start < weekEnd;
+  }
+
+  private getUpcomingWeekendWindow(now: Date): { start: Date; end: Date } {
+    const start = new Date(now);
+    start.setUTCHours(0, 0, 0, 0);
+
+    const day = start.getUTCDay();
+    const daysUntilSaturday = day === 6 ? 0 : day === 0 ? -1 : 6 - day;
+    start.setUTCDate(start.getUTCDate() + daysUntilSaturday);
+
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 2);
+
+    return { start, end };
+  }
+
+  private isWithinWeekend(event: Event, now: Date): boolean {
+    const { start, end } = this.getUpcomingWeekendWindow(now);
+    const eventStart = event.startDatetime.getTime();
+    return eventStart >= start.getTime() && eventStart < end.getTime();
+  }
+
+  private buildPublishedEventList(
+    events: Event[],
+    filters: EventListFilters,
+    now: Date,
+  ): EventListViewData {
+    const upcomingPublishedEvents = events
+      .filter((event) => event.status === "published")
+      .filter((event) => this.isUpcoming(event, now))
+      .sort((left, right) => left.startDatetime.getTime() - right.startDatetime.getTime());
+
+    const availableCategories = Array.from(
+      new Set(upcomingPublishedEvents.map((event) => event.category)),
+    ).sort((left, right) => left.localeCompare(right));
+
+    const categoryFilteredEvents = filters.category
+      ? upcomingPublishedEvents.filter((event) => event.category === filters.category)
+      : upcomingPublishedEvents;
+
+    const timeframeFilteredEvents = categoryFilteredEvents.filter((event) => {
+      if (filters.timeframe === "week") {
+        return this.isWithinWeek(event, now);
+      }
+
+      if (filters.timeframe === "weekend") {
+        return this.isWithinWeekend(event, now);
+      }
+
+      return true;
+    });
+
+    return {
+      events: timeframeFilteredEvents,
+      filters,
+      availableCategories,
+    };
+  }
+
+  async listPublishedEvents(
+    filters: { category: string; timeframe: string },
+    now: Date = new Date(),
+  ): Promise<Result<EventListViewData, never>> {
+    const normalizedFilters: EventListFilters = {
+      category: filters.category.trim(),
+      timeframe: this.normalizeTimeframe(filters.timeframe),
+    };
+
+    const events = await this.events.findAll();
+    return Ok(this.buildPublishedEventList(events, normalizedFilters, now));
+  }
+
+  private canManageEvent(actor: ActingUser, event: Event): boolean {
+    return (
+      actor.role === "admin" ||
+      (actor.role === "organizer" && actor.userId === event.organizerId)
+    );
+  }
+
+  private getPublishTransitionError(event: Event): AppError | null {
+    if (event.status === "draft") {
+      return null;
+    }
+
+    if (event.status === "past") {
+      return Errors.InvalidEventStateTransitionError(
+        "Past events cannot be published.",
+      );
+    }
+
+    if (event.status === "cancelled") {
+      return Errors.InvalidEventStateTransitionError(
+        "Cancelled events cannot be published.",
+      );
+    }
+
+    return Errors.InvalidEventStateTransitionError("Event is not in draft state.");
+  }
+
+  private getCancelTransitionError(event: Event): AppError | null {
+    if (event.status === "published") {
+      return null;
+    }
+
+    if (event.status === "past") {
+      return Errors.InvalidEventStateTransitionError(
+        "Past events cannot be cancelled.",
+      );
+    }
+
+    if (event.status === "cancelled") {
+      return Errors.InvalidEventStateTransitionError(
+        "Cancelled events cannot be cancelled again.",
+      );
+    }
+
+    return Errors.InvalidEventStateTransitionError(
+      "Event is not in published state.",
+    );
+  }
+
+  private getEditStateError(event: Event): AppError | null {
+    if (event.status === "draft" || event.status === "published") {
+      return null;
+    }
+
+    if (event.status === "cancelled") {
+      return Errors.InvalidEventStateTransitionError(
+        "Cancelled events cannot be edited.",
+      );
+    }
+
+    if (event.status === "past") {
+      return Errors.InvalidEventStateTransitionError(
+        "Past events cannot be edited.",
+      );
+    }
+
+    return Errors.InvalidEventStateTransitionError("Event is not in an editable state.");
+  }
+
+  private async transitionEvent(
+    eventId: string,
+    actor: ActingUser,
+    targetStatus: "published" | "cancelled",
+    unauthorizedMessage: string,
+    getTransitionError: (event: Event) => AppError | null,
+  ): Promise<Result<Event, AppError>> {
+    const event = await this.events.findById(eventId);
+
+    if (!event) {
+      return Err(Errors.EventNotFoundError("Event ID does not exist."));
+    }
+
+    if (!this.canManageEvent(actor, event)) {
+      return Err(Errors.UnauthorizedEventLifecycleError(unauthorizedMessage));
+    }
+
+    const transitionError = getTransitionError(event);
+    if (transitionError) {
+      return Err(transitionError);
+    }
+
+    const updatedEvent = await this.events.updateStatusById(event.id, targetStatus);
+
+    if (!updatedEvent) {
+      return Err(Errors.EventNotFoundError("Event ID does not exist."));
+    }
+
+    return Ok(updatedEvent);
+  }
+
+  async getEventById(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, AppError>> {
+    const event = await this.events.findById(eventId);
+
+    if (!event) {
+      return Err(Errors.EventNotFoundError("Event ID does not exist."));
+    }
+
+    if (event.status === "draft" && !this.canManageEvent(actor, event)) {
+      return Err(
+        Errors.UnauthorizedEventLifecycleError(
+          "Acting user is not permitted to view this draft event.",
+        ),
+      );
+    }
+
+    return Ok(event);
+  }
+
+  async createEvent(
+    input: CreateEventInput,
+    organizerId: string,
+  ): Promise<Result<Event, AppError>> {
+    if (!organizerId.trim()) {
+      return Err(Errors.ValidationError("Organizer is required."));
+    }
+
+    const fieldsResult = this.validateEventFields(input);
+    if (fieldsResult.ok === false) {
+      return Err(fieldsResult.value);
+    }
+
+    const { title, description, location, category, startDatetime, endDatetime } =
+      fieldsResult.value;
+
+    const now = new Date();
+    const event: Event = {
+      id: randomUUID(),
+      title,
+      description,
+      location,
+      category,
+      status: "draft",
+      organizerId: organizerId.trim(),
+      startDatetime,
+      endDatetime,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await this.events.save(event);
+    return Ok(event);
+  }
+
+  async editEvent(
+    eventId: string,
+    input: EditEventInput,
+    actor: ActingUser,
+  ): Promise<Result<Event,  AppError>> {
+    const event = await this.events.findById(eventId);
+
+    if (!event) {
+      return Err(Errors.EventNotFoundError("Event ID does not exist."));
+    }
+
+    if (!this.canManageEvent(actor, event)) {
+      return Err(
+        Errors.UnauthorizedEventLifecycleError(
+          "Acting user is not permitted to edit this event.",
+        ),
+      );
+    }
+
+    const stateError = this.getEditStateError(event);
+    if (stateError) {
+      return Err(stateError);
+    }
+
+    const fieldsResult = this.validateEventFields(input);
+    if (fieldsResult.ok === false) {
+      return Err(fieldsResult.value);
+    }
+
+    const updatedEvent = await this.events.updateById(eventId, fieldsResult.value);
+
+    if (!updatedEvent) {
+      return Err(Errors.EventNotFoundError("Event ID does not exist."));
+    }
+
+    return Ok(updatedEvent);
+  }
+
+  async publishEvent(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, AppError>> {
+    return this.transitionEvent(
+      eventId,
+      actor,
+      "published",
+      "Acting user is not permitted to publish this event.",
+      (event) => this.getPublishTransitionError(event),
+    );
+  }
+
+  async cancelEvent(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<Event, AppError>> {
+    return this.transitionEvent(
+      eventId,
+      actor,
+      "cancelled",
+      "Acting user is not permitted to cancel this event.",
+      (event) => this.getCancelTransitionError(event),
+    );
+  }
+
+  async getDashboardData(
+    actor: ActingUser
+  ): Promise<Result<EventDashboardData, AppError>> {
+    
+    if (actor.role === "member") {
+      return Err(
+        Errors.UnauthorizedUserError("Members do not have access to the dashboard.")
+      );
+    }
+
+    try {
+      const data = (actor.role === "admin") 
+      ? await this.events.getDashboardData() 
+      : await this.events.getEventsByOrganizer(actor.userId);
+
+      return Ok(data);
+    } catch (error) {
+      // repository failure
+      return Err(Errors.DatabaseError("An error occurred while fetching dashboard data."));
+    }
+  }
+}
+
+export function CreateEventService(events: IEventRepository): IEventService {
+  return new EventService(events);
+}

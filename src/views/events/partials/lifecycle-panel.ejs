@@ -1,0 +1,82 @@
+<%
+  const role = session?.authenticatedUser?.role;
+  const userId = session?.authenticatedUser?.userId;
+  const canManage = role === 'admin' || (role === 'staff' && userId === event.organizerId);
+  const canPublish = canManage && event.status === 'draft';
+  const canCancel = canManage && event.status === 'published';
+%>
+
+<section id="event-lifecycle-panel" class="max-w-4xl mt-5 p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
+  <div class="mb-4">
+    <h2 class="text-xl font-semibold mb-2">Lifecycle Actions</h2>
+    <p class="text-slate-500">
+      Publish draft events or cancel published events without leaving this page.
+    </p>
+  </div>
+
+  <% if (lifecycleSuccess) { %>
+    <div class="mb-4 p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900">
+      <h3 class="text-sm font-semibold mb-1">Success</h3>
+      <p class="text-sm mb-0"><%= lifecycleSuccess %></p>
+    </div>
+  <% } %>
+
+  <% if (lifecycleError) { %>
+    <div class="mb-4 p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-900">
+      <h3 class="text-sm font-semibold mb-1">Could not apply transition</h3>
+      <p class="text-sm mb-0"><%= lifecycleError %></p>
+    </div>
+  <% } %>
+
+  <p class="text-sm text-slate-600 mb-4">
+    Current status:
+    <span class="font-semibold text-slate-800"><%= event.status %></span>
+  </p>
+
+  <div class="flex items-center gap-3 flex-wrap">
+    <% if (canManage && (event.status === 'draft' || event.status === 'published')) { %>
+      <a
+        href="/events/<%= encodeURIComponent(event.id) %>/edit"
+        class="px-4 py-2.5 rounded-lg bg-blue-600 text-white font-medium no-underline hover:bg-blue-700"
+      >
+        Edit Event
+      </a>
+    <% } %>
+
+    <form method="post" action="/events/<%= encodeURIComponent(event.id) %>/publish" class="m-0">
+      <button
+        type="submit"
+        hx-post="/events/<%= encodeURIComponent(event.id) %>/publish"
+        hx-target="#event-lifecycle-panel"
+        hx-swap="outerHTML"
+        <%= canPublish ? '' : 'disabled' %>
+        class="px-4 py-2.5 rounded-lg bg-emerald-600 text-white font-medium <%= canPublish ? 'hover:bg-emerald-700 cursor-pointer' : 'opacity-60 cursor-not-allowed' %>"
+      >
+        Publish Event
+      </button>
+    </form>
+
+    <form method="post" action="/events/<%= encodeURIComponent(event.id) %>/cancel" class="m-0">
+      <button
+        type="submit"
+        hx-post="/events/<%= encodeURIComponent(event.id) %>/cancel"
+        hx-target="#event-lifecycle-panel"
+        hx-swap="outerHTML"
+        <%= canCancel ? '' : 'disabled' %>
+        class="px-4 py-2.5 rounded-lg bg-rose-600 text-white font-medium <%= canCancel ? 'hover:bg-rose-700 cursor-pointer' : 'opacity-60 cursor-not-allowed' %>"
+      >
+        Cancel Event
+      </button>
+    </form>
+  </div>
+
+  <div class="mt-4 p-4 rounded-xl border border-amber-200 bg-amber-50 text-amber-900">
+    <h3 class="text-sm font-semibold mb-2">Lifecycle Rules</h3>
+    <ul class="list-disc pl-5 space-y-1 text-sm mb-0">
+      <li>Only organizer owner can publish a draft event.</li>
+      <li>Organizer owner or admin can cancel a published event.</li>
+      <li>Cancelled events cannot be restored.</li>
+      <li>Invalid transitions return a clear error inline.</li>
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,362 @@
+import type { Response } from "express";
+import type { IAppBrowserSession } from "../session/AppSession";
+import type { ILoggingService } from "../service/LoggingService";
+import type { ActingUser, CreateEventInput, IEventService } from "./EventService";
+import type { EventError, EventLifecycleError } from "./errors";
+import type { EventListTimeframe } from "../types/event";
+
+export interface EventFormValues {
+  title: string;
+  description: string;
+  location: string;
+  category: string;
+  startDatetime: string;
+  endDatetime: string;
+}
+
+export interface IEventController {
+  showEventList(
+    res: Response,
+    query: { category?: string; timeframe?: string },
+    session: IAppBrowserSession,
+  ): Promise<void>;
+  showEventDetail(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void>;
+  showCreateEventForm(
+    res: Response,
+    session: IAppBrowserSession,
+    formValues?: EventFormValues,
+    pageError?: string | null,
+  ): Promise<void>;
+  createEventFromForm(
+    res: Response,
+    input: EventFormValues,
+    organizerId: string,
+    session: IAppBrowserSession,
+  ): Promise<void>;
+  publishEventFromRequest(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void>;
+  cancelEventFromRequest(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void>;
+}
+
+const EMPTY_FORM_VALUES: EventFormValues = {
+  title: "",
+  description: "",
+  location: "",
+  category: "",
+  startDatetime: "",
+  endDatetime: "",
+};
+
+class EventController implements IEventController {
+  constructor(
+    private readonly service: IEventService,
+    private readonly logger: ILoggingService,
+  ) {}
+
+  private mapErrorStatus(error: EventError): number {
+    if (error.name === "ValidationError") {
+      return 400;
+    }
+
+    return 500;
+  }
+
+  private mapLifecycleErrorStatus(error: EventLifecycleError): number {
+    if (error.name === "EventNotFoundError") {
+      return 404;
+    }
+
+    if (error.name === "UnauthorizedEventLifecycleError") {
+      return 403;
+    }
+
+    if (error.name === "InvalidEventStateTransitionError") {
+      return 400;
+    }
+
+    return 500;
+  }
+
+  private resolveActingUser(session: IAppBrowserSession): ActingUser | null {
+    const authenticatedUser = session.authenticatedUser;
+
+    if (!authenticatedUser) {
+      return null;
+    }
+
+    const role =
+      authenticatedUser.role === "admin"
+        ? "admin"
+        : authenticatedUser.role === "staff"
+          ? "organizer"
+          : "member";
+
+    return {
+      userId: authenticatedUser.userId,
+      role,
+    };
+  }
+
+  private normalizeListQuery(query: { category?: string; timeframe?: string }): {
+    category: string;
+    timeframe: EventListTimeframe;
+  } {
+    const category = typeof query.category === "string" ? query.category : "";
+    const timeframe = query.timeframe === "week" || query.timeframe === "weekend"
+      ? query.timeframe
+      : "all";
+
+    return {
+      category,
+      timeframe,
+    };
+  }
+
+  private async handleLifecycleAction(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+    action: "publish" | "cancel",
+  ): Promise<void> {
+    const actor = this.resolveActingUser(session);
+    if (!actor) {
+      res.status(401).render("partials/error", {
+        message: "Please log in to continue.",
+        layout: false,
+      });
+      return;
+    }
+
+    const isHtmxRequest = res.req?.get("HX-Request") === "true";
+
+    const result =
+      action === "publish"
+        ? await this.service.publishEvent(eventId, actor)
+        : await this.service.cancelEvent(eventId, actor);
+
+    if (result.ok === false) {
+      const status = this.mapLifecycleErrorStatus(result.value);
+      const log = status >= 500 ? this.logger.error : this.logger.warn;
+      log.call(
+        this.logger,
+        `${action === "publish" ? "Publish" : "Cancel"} event failed: ${result.value.message}`,
+      );
+
+      if (isHtmxRequest) {
+        await this.renderLifecyclePanel(
+          res,
+          actor,
+          eventId,
+          session,
+          status,
+          result.value.message,
+          null,
+        );
+        return;
+      }
+
+      const lookup = await this.service.getEventById(eventId, actor);
+      if (lookup.ok) {
+        res.status(status).render("events/detail", {
+          session,
+          event: lookup.value,
+          pageError: result.value.message,
+        });
+        return;
+      }
+
+      res.status(status).render("partials/error", {
+        message: result.value.message,
+        layout: false,
+      });
+      return;
+    }
+
+    this.logger.info(
+      `${action === "publish" ? "Published" : "Cancelled"} event ${result.value.id} for ${actor.userId}`,
+    );
+
+    if (isHtmxRequest) {
+      await this.renderLifecyclePanel(
+        res,
+        actor,
+        result.value.id,
+        session,
+        200,
+        null,
+        action === "publish" ? "Event published." : "Event cancelled.",
+      );
+      return;
+    }
+
+    res.redirect(`/events/${encodeURIComponent(result.value.id)}`);
+  }
+
+  private async renderLifecyclePanel(
+    res: Response,
+    actor: ActingUser,
+    eventId: string,
+    session: IAppBrowserSession,
+    status: number,
+    lifecycleError: string | null,
+    lifecycleSuccess: string | null,
+  ): Promise<void> {
+    const lookup = await this.service.getEventById(eventId, actor);
+
+    if (lookup.ok === false) {
+      res.status(status).render("partials/error", {
+        message: lifecycleError ?? lookup.value.message,
+        layout: false,
+      });
+      return;
+    }
+
+    res.status(status).render("events/partials/lifecycle-panel", {
+      layout: false,
+      event: lookup.value,
+      session,
+      lifecycleError,
+      lifecycleSuccess,
+    });
+  }
+
+  async showCreateEventForm(
+    res: Response,
+    session: IAppBrowserSession,
+    formValues: EventFormValues = EMPTY_FORM_VALUES,
+    pageError: string | null = null,
+  ): Promise<void> {
+    res.render("events/new", {
+      formValues,
+      pageError,
+      session,
+    });
+  }
+
+  async showEventList(
+    res: Response,
+    query: { category?: string; timeframe?: string },
+    session: IAppBrowserSession,
+  ): Promise<void> {
+    const normalizedQuery = this.normalizeListQuery(query);
+    const result = await this.service.listPublishedEvents(normalizedQuery);
+
+    if (result.ok === false) {
+      this.logger.error("Load published event list failed.");
+      res.status(500).render("partials/error", {
+        message: "Unable to load events.",
+        layout: false,
+      });
+      return;
+    }
+
+    const isHtmxRequest = res.req?.get("HX-Request") === "true";
+
+    if (isHtmxRequest) {
+      res.render("events/partials/list", {
+        layout: false,
+        events: result.value.events,
+      });
+      return;
+    }
+
+    res.render("events/index", {
+      session,
+      pageError: null,
+      events: result.value.events,
+      filters: result.value.filters,
+      availableCategories: result.value.availableCategories,
+    });
+  }
+
+  async showEventDetail(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void> {
+    const actor = this.resolveActingUser(session);
+    if (!actor) {
+      res.status(401).render("partials/error", {
+        message: "Please log in to continue.",
+        layout: false,
+      });
+      return;
+    }
+
+    const result = await this.service.getEventDetailById(eventId, actor);
+
+    if (result.ok === false) {
+      const status = this.mapLifecycleErrorStatus(result.value);
+      const log = status >= 500 ? this.logger.error : this.logger.warn;
+      log.call(this.logger, `Load event detail failed: ${result.value.message}`);
+      res.status(status).render("partials/error", {
+        message: result.value.message,
+        layout: false,
+      });
+      return;
+    }
+
+    const { event, organizerName } = result.value;
+    res.render("events/detail", {
+      session,
+      event,
+      organizerName,
+      pageError: null,
+    });
+  }
+
+  async createEventFromForm(
+    res: Response,
+    input: EventFormValues,
+    organizerId: string,
+    session: IAppBrowserSession,
+  ): Promise<void> {
+    const result = await this.service.createEvent(input, organizerId);
+
+    if (result.ok === false) {
+      const status = this.mapErrorStatus(result.value);
+      const log = status >= 500 ? this.logger.error : this.logger.warn;
+      log.call(this.logger, `Create event failed: ${result.value.message}`);
+      res.status(status);
+      await this.showCreateEventForm(res, session, input, result.value.message);
+      return;
+    }
+
+    this.logger.info(`Created event ${result.value.id} for organizer ${organizerId}`);
+    res.redirect("/home");
+  }
+
+  async publishEventFromRequest(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void> {
+    await this.handleLifecycleAction(res, eventId, session, "publish");
+  }
+
+  async cancelEventFromRequest(
+    res: Response,
+    eventId: string,
+    session: IAppBrowserSession,
+  ): Promise<void> {
+    await this.handleLifecycleAction(res, eventId, session, "cancel");
+  }
+}
+
+export function CreateEventController(
+  service: IEventService,
+  logger: ILoggingService,
+): IEventController {
+  return new EventController(service, logger);
+}
