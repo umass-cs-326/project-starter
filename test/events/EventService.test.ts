@@ -774,4 +774,106 @@ describe("EventService", () => {
       expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
     }
   });
+
+  it("rejects editEvent on a cancelled event even for the owner", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "cancelled", organizerId: "owner-id" }),
+    );
+
+    const result = await service.editEvent(
+      "event-1",
+      {
+        title: "Updated Title",
+        description: "Updated description.",
+        location: "Updated Location",
+        category: "social",
+        startDatetime: "2026-06-01T14:00",
+        endDatetime: "2026-06-01T16:00",
+      },
+      { userId: "owner-id", role: "organizer" },
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe("Cancelled events cannot be edited.");
+    }
+  });
+
+  it("rejects editEvent on a past event even for an admin", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "event-1",
+        status: "past",
+        organizerId: "owner-id",
+      }),
+    );
+
+    const result = await service.editEvent(
+      "event-1",
+      {
+        title: "Updated Title",
+        description: "Updated description.",
+        location: "Updated Location",
+        category: "social",
+        startDatetime: "2026-06-01T14:00",
+        endDatetime: "2026-06-01T16:00",
+      },
+      { userId: "admin-user", role: "admin" },
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe("Past events cannot be edited.");
+    }
+  });
+
+  it("rejects editEvent on a published event whose end time has already passed", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "event-1",
+        status: "published",
+        organizerId: "owner-id",
+        startDatetime: new Date("2026-04-20T18:00:00.000Z"),
+        endDatetime: new Date("2026-04-20T20:00:00.000Z"),
+      }),
+    );
+
+    jest.useFakeTimers();
+
+    try {
+      jest.setSystemTime(new Date("2026-04-21T21:00:00.000Z"));
+
+      const result = await service.editEvent(
+        "event-1",
+        {
+          title: "Updated Title",
+          description: "Updated description.",
+          location: "Updated Location",
+          category: "social",
+          startDatetime: "2026-06-01T14:00",
+          endDatetime: "2026-06-01T16:00",
+        },
+        { userId: "owner-id", role: "organizer" },
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.value.name).toBe("InvalidEventStateTransitionError");
+        expect(result.value.message).toBe("Past events cannot be edited.");
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
