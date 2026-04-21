@@ -714,4 +714,64 @@ describe("EventService", () => {
       expect(result.value.message).toBe("Event ID does not exist.");
     }
   });
+
+  it("rejects editEvent when organizer does not own the event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "draft", organizerId: "owner-id" }),
+    );
+
+    const result = await service.editEvent(
+      "event-1",
+      {
+        title: "Hijacked Title",
+        description: "Bad actor.",
+        location: "Somewhere",
+        category: "social",
+        startDatetime: "2026-06-01T14:00",
+        endDatetime: "2026-06-01T16:00",
+      },
+      { userId: "other-organizer", role: "organizer" },
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+      expect(result.value.message).toBe(
+        "Acting user is not permitted to edit this event.",
+      );
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.title).toBe("Launch Party");
+  });
+
+  it("rejects editEvent when actor has member role", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "published", organizerId: "owner-id" }),
+    );
+
+    const result = await service.editEvent(
+      "event-1",
+      {
+        title: "Member Attempt",
+        description: "Should be blocked.",
+        location: "Somewhere",
+        category: "social",
+        startDatetime: "2026-06-01T14:00",
+        endDatetime: "2026-06-01T16:00",
+      },
+      { userId: "member-user", role: "member" },
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+    }
+  });
 });
