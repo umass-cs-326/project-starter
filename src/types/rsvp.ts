@@ -3,7 +3,7 @@ import type { Event } from "./event";
 /**
  * RsvpStatus defines the states an RSVP record can be in.
  */
-export type RsvpStatus = "attending" | "waitlisted" | "cancelled";
+export type RsvpStatus = "going" | "waitlisted" | "cancelled";
 
 /**
  * The core Rsvp entity linking a member to an event.

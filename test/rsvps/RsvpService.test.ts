@@ -31,7 +31,7 @@ function buildRsvp(overrides: Partial<Rsvp> = {}): Rsvp {
     id: "rsvp-1",
     userId: "member-1",
     eventId: "event-1",
-    status: "attending",
+    status: "going",
     createdAt: new Date("2026-04-10T12:00:00.000Z"),
     updatedAt: new Date("2026-04-10T12:00:00.000Z"),
     ...overrides,
@@ -64,14 +64,14 @@ describe("RsvpService.getMemberDashboard", () => {
     }
   });
 
-  it("places an attending RSVP for a future published event in upcoming", async () => {
+  it("places a going RSVP for a future published event in upcoming", async () => {
     const rsvpRepo = CreateInMemoryRsvpRepository();
     const eventRepo = CreateInMemoryEventRepository();
     const service = CreateRsvpService(rsvpRepo, eventRepo);
 
     await eventRepo.save(buildEvent({ id: "evt-future", status: "published" }));
     await rsvpRepo.save(
-      buildRsvp({ id: "rsvp-a", userId: MEMBER.userId, eventId: "evt-future", status: "attending" }),
+      buildRsvp({ id: "rsvp-a", userId: MEMBER.userId, eventId: "evt-future", status: "going" }),
     );
 
     // Inject a fixed "now" by overriding Date — use a manual now arg approach.
@@ -107,7 +107,7 @@ describe("RsvpService.getMemberDashboard", () => {
     }
   });
 
-  it("places an attending RSVP for a cancelled event in past", async () => {
+  it("places a going RSVP for a cancelled event in past", async () => {
     const rsvpRepo = CreateInMemoryRsvpRepository();
     const eventRepo = CreateInMemoryEventRepository();
     const service = CreateRsvpService(rsvpRepo, eventRepo);
@@ -120,7 +120,7 @@ describe("RsvpService.getMemberDashboard", () => {
         id: "rsvp-c",
         userId: MEMBER.userId,
         eventId: "evt-cancelled",
-        status: "attending",
+        status: "going",
       }),
     );
 
@@ -191,12 +191,12 @@ describe("RsvpService.getMemberDashboard", () => {
 // ---------------------------------------------------------------------------
 
 describe("RsvpService.cancelRsvp", () => {
-  it("cancels an attending RSVP owned by the actor", async () => {
+  it("cancels a going RSVP owned by the actor", async () => {
     const rsvpRepo = CreateInMemoryRsvpRepository();
     const eventRepo = CreateInMemoryEventRepository();
     const service = CreateRsvpService(rsvpRepo, eventRepo);
 
-    const rsvp = buildRsvp({ id: "rsvp-1", userId: MEMBER.userId, status: "attending" });
+    const rsvp = buildRsvp({ id: "rsvp-1", userId: MEMBER.userId, status: "going" });
     await rsvpRepo.save(rsvp);
 
     const result = await service.cancelRsvp("rsvp-1", MEMBER);
@@ -212,7 +212,7 @@ describe("RsvpService.cancelRsvp", () => {
     const eventRepo = CreateInMemoryEventRepository();
     const service = CreateRsvpService(rsvpRepo, eventRepo);
 
-    await rsvpRepo.save(buildRsvp({ id: "rsvp-1", userId: "other-member", status: "attending" }));
+    await rsvpRepo.save(buildRsvp({ id: "rsvp-1", userId: "other-member", status: "going" }));
 
     const result = await service.cancelRsvp("rsvp-1", ADMIN);
 
@@ -227,7 +227,7 @@ describe("RsvpService.cancelRsvp", () => {
     const eventRepo = CreateInMemoryEventRepository();
     const service = CreateRsvpService(rsvpRepo, eventRepo);
 
-    await rsvpRepo.save(buildRsvp({ id: "rsvp-1", userId: "other-member", status: "attending" }));
+    await rsvpRepo.save(buildRsvp({ id: "rsvp-1", userId: "other-member", status: "going" }));
 
     const result = await service.cancelRsvp("rsvp-1", MEMBER);
 

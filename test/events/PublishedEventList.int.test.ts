@@ -83,7 +83,7 @@ function createPublishedEventListApp(seedEvents: Event[]) {
     logger,
   );
 
-  return CreateApp(authController, eventController, logger).getExpressApp();
+  return CreateApp(authController, eventController, null, logger).getExpressApp();
 }
 
 describe("Published event list rendering", () => {

@@ -8,6 +8,9 @@ import type { IApp } from "./contracts";
 import { CreateEventController } from "./events/EventController";
 import { CreateEventService } from "./events/EventService";
 import { CreateInMemoryEventRepository } from "./repository/EventRepository";
+import { CreateInMemoryRsvpRepository } from "./repository/RsvpRepository";
+import { CreateRsvpService } from "./rsvps/RsvpService";
+import { CreateRsvpController } from "./rsvps/RsvpController";
 import { CreateLoggingService } from "./service/LoggingService";
 import type { ILoggingService } from "./service/LoggingService";
 
@@ -20,9 +23,16 @@ export function createComposedApp(logger?: ILoggingService): IApp {
   const authService = CreateAuthService(authUsers, passwordHasher);
   const adminUserService = CreateAdminUserService(authUsers, passwordHasher);
   const authController = CreateAuthController(authService, adminUserService, resolvedLogger);
+
+  // Event wiring (Feature 2: pass authUsers for organizer name lookup)
   const eventRepository = CreateInMemoryEventRepository();
   const eventService = CreateEventService(eventRepository, authUsers);
   const eventController = CreateEventController(eventService, resolvedLogger);
 
-  return CreateApp(authController, eventController, resolvedLogger);
+  // RSVP wiring (Feature 7)
+  const rsvpRepository = CreateInMemoryRsvpRepository();
+  const rsvpService = CreateRsvpService(rsvpRepository, eventRepository);
+  const rsvpController = CreateRsvpController(rsvpService, resolvedLogger);
+
+  return CreateApp(authController, eventController, rsvpController, resolvedLogger);
 }

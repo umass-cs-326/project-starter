@@ -354,6 +354,40 @@ describe("EventService", () => {
     }
   });
 
+  it("rejects publishing a draft event whose end time has already passed", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        startDatetime: new Date("2026-04-15T18:00:00.000Z"),
+        endDatetime: new Date("2026-04-15T20:00:00.000Z"),
+      }),
+    );
+
+    jest.useFakeTimers();
+
+    try {
+      jest.setSystemTime(new Date("2026-04-15T21:00:00.000Z"));
+
+      const result = await service.publishEvent("event-1", {
+        userId: "user-admin",
+        role: "organizer",
+      });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.value.name).toBe("InvalidEventStateTransitionError");
+        expect(result.value.message).toBe("Past events cannot be published.");
+      }
+
+      const storedEvent = await repository.findById("event-1");
+      expect(storedEvent?.status).toBe("draft");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("cancels a published event for an admin", async () => {
     const repository = CreateInMemoryEventRepository();
     const service = CreateEventService(repository);

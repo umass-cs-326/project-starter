@@ -21,9 +21,15 @@
           <div class="flex items-center gap-3 flex-wrap">
             <% if (session?.authenticatedUser) { %>
               <% if (session.authenticatedUser.role === "admin" || session.authenticatedUser.role === "staff") { %>
-              <a href="/dashboard" 
+              <a href="/dashboard"
                  class="inline-flex items-center px-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:text-blue-600 transition-all text-sm">
                 Dashboard
+              </a>
+            <% } %>
+              <% if (session.authenticatedUser.role === "user") { %>
+              <a href="/member/dashboard"
+                 class="inline-flex items-center px-4 py-2.5 rounded-xl bg-white border border-slate-200 shadow-sm font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:text-blue-600 transition-all text-sm">
+                My RSVPs
               </a>
             <% } %>
               <% if (session.authenticatedUser.role === "admin") { %>

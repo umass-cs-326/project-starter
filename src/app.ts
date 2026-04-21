@@ -10,6 +10,7 @@ import {
 import type { UserRole } from "./auth/User";
 import { IApp } from "./contracts";
 import type { IEventController } from "./events/EventController";
+import type { IRsvpController } from "./rsvps/RsvpController";
 import {
   getAuthenticatedUser,
   isAuthenticatedSession,
@@ -37,6 +38,7 @@ class ExpressApp implements IApp {
   constructor(
     private readonly authController: IAuthController,
     private readonly eventController: IEventController,
+    private readonly rsvpController: IRsvpController | null,
     private readonly logger: ILoggingService,
   ) {
     this.app = express();
@@ -417,6 +419,53 @@ class ExpressApp implements IApp {
       }),
     );
 
+    this.app.get(
+    "/archive",
+    asyncHandler(async (req, res) => {
+      // 1. Ensure the user is logged in
+      if (!this.requireAuthenticated(req, res)) {
+        return;
+      }
+
+      // 2. Extract query parameters with type safety
+      const category = typeof req.query.category === "string" ? req.query.category : "";
+
+      // 3. Call the controller using the established pattern
+      await this.eventController.showEventArchive(
+        res,
+        touchAppSession(sessionStore(req)),
+        category
+      );
+    }),
+  );
+
+    // ── Feature 7: Member RSVP dashboard ────────────────────────────
+
+    if (this.rsvpController) {
+      this.app.get(
+        "/member/dashboard",
+        asyncHandler(async (req, res) => {
+          if (!this.requireRole(req, res, ["user"], "Only members can access the RSVP dashboard.")) {
+            return;
+          }
+          const browserSession = recordPageView(sessionStore(req));
+          await this.rsvpController!.showMemberDashboard(res, browserSession);
+        }),
+      );
+
+      this.app.post(
+        "/dashboard/rsvps/:id/cancel",
+        asyncHandler(async (req, res) => {
+          if (!this.requireAuthenticated(req, res)) {
+            return;
+          }
+          const browserSession = recordPageView(sessionStore(req));
+          const rsvpId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+          await this.rsvpController!.cancelRsvpFromRequest(res, rsvpId, browserSession);
+        }),
+      );
+    }
+
     // ── Error handler ────────────────────────────────────────────────
 
     this.app.use((err: unknown, _req: Request, res: Response, _next: (value?: unknown) => void) => {
@@ -437,7 +486,8 @@ class ExpressApp implements IApp {
 export function CreateApp(
   authController: IAuthController,
   eventController: IEventController,
+  rsvpController: IRsvpController | null,
   logger: ILoggingService,
 ): IApp {
-  return new ExpressApp(authController, eventController, logger);
+  return new ExpressApp(authController, eventController, rsvpController, logger);
 }

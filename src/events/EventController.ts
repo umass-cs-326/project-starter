@@ -63,7 +63,13 @@ export interface IEventController {
   showEventDashboard(
     res: Response,
     session: IAppBrowserSession,
+    category?: string
   ): Promise<void>;
+  showEventArchive(
+    res: Response, 
+    session: IAppBrowserSession,
+    category?: string
+  ): Promise<void>
 }
 
 const EMPTY_FORM_VALUES: EventFormValues = {
@@ -367,7 +373,7 @@ class EventController implements IEventController {
     if (result.ok === false) {
       const status = this.mapLifecycleErrorStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
-      log.call(this.logger, `Load event detail failed: ${result.value.message}`);
+      log.call(this.logger, `Load event detail failed for event "${eventId}": ${result.value.message}`);
       res.status(status).render("partials/error", {
         message: result.value.message,
         layout: false,
@@ -537,6 +543,33 @@ class EventController implements IEventController {
       session,
       dashboardData: eventsData.value,
       isAdmin: actor.role === "admin",
+    });
+  }
+
+  async showEventArchive(
+  res: Response, 
+  session: IAppBrowserSession,
+  category?: string
+  ): Promise<void> {
+    const actor = this.resolveActingUser(session);
+    if (!actor) {
+      return res.status(401).render("partials/error", { message: "Please log in." });
+    }
+    // 3. Service Call (Result Pattern)
+    const archiveResult = await this.service.getArchive(category);
+
+    if (archiveResult.ok === false) {
+      const status = this.mapErrorToStatus(archiveResult.value);
+      return res.status(status).render("partials/error", { 
+        message: archiveResult.value.message 
+      });
+    }
+    
+    res.render("events/partials/archive", {
+      session,
+      events: archiveResult.value, 
+      selectedCategory: category,
+      isAdmin: actor.role === "admin"
     });
   }
 }

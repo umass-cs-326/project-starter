@@ -228,6 +228,12 @@ class EventService implements IEventService {
 
   private getPublishTransitionError(event: Event): EventLifecycleError | null {
     if (event.status === "draft") {
+      if (this.isPastEvent(event)) {
+        return Errors.InvalidEventStateTransitionError(
+          "Past events cannot be published.",
+        );
+      }
+
       return null;
     }
 
@@ -248,6 +254,12 @@ class EventService implements IEventService {
 
   private getCancelTransitionError(event: Event): EventLifecycleError | null {
     if (event.status === "published") {
+      if (this.isPastEvent(event)) {
+        return Errors.InvalidEventStateTransitionError(
+          "Past events cannot be cancelled.",
+        );
+      }
+
       return null;
     }
 
@@ -270,6 +282,12 @@ class EventService implements IEventService {
 
   private getEditStateError(event: Event): EventLifecycleError | null {
     if (event.status === "draft" || event.status === "published") {
+      if (this.isPastEvent(event)) {
+        return Errors.InvalidEventStateTransitionError(
+          "Past events cannot be edited.",
+        );
+      }
+
       return null;
     }
 
@@ -478,6 +496,34 @@ class EventService implements IEventService {
       void error;
       return Err(DatabaseError("An error occurred while fetching dashboard data."));
     }
+  }
+  async getArchive(category?: string): Promise<Result<Event[], AppError>> {
+      // the repo already handles filtering and sorting
+      const events = await this.events.getArchivedEvents(category);
+      return Ok(events);
+    }
+
+  async getEventDetailById(
+    eventId: string,
+    actor: ActingUser,
+  ): Promise<Result<EventDetailViewData, AppError>> {
+    eventId = eventId.trim();
+    const eventResult = await this.getEventById(eventId, actor);
+    if (eventResult.ok === false) {
+      return eventResult;
+    }
+
+    const event = eventResult.value;
+    let organizerName = "Unknown Organizer";
+
+    if (this.users) {
+      const userResult = await this.users.findById(event.organizerId);
+      if (userResult.ok && userResult.value) {
+        organizerName = userResult.value.displayName || "Unknown Organizer";
+      }
+    }
+
+    return Ok({ event, organizerName });
   }
 }
 
