@@ -633,4 +633,61 @@ describe("EventService", () => {
       expect(result.value.name).toBe("EventNotFoundError");
     }
   });
+
+  it("edits a draft event owned by the acting organizer and returns updated fields", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "event-1",
+        title: "Old Title",
+        description: "Old description.",
+        location: "Old Location",
+        category: "academic",
+        status: "draft",
+        organizerId: "owner-id",
+        startDatetime: new Date("2026-05-01T18:00:00.000Z"),
+        endDatetime: new Date("2026-05-01T20:00:00.000Z"),
+      }),
+    );
+
+    jest.useFakeTimers();
+
+    try {
+      jest.setSystemTime(new Date("2026-04-22T10:00:00.000Z"));
+
+      const result = await service.editEvent(
+        "event-1",
+        {
+          title: "New Title",
+          description: "New description.",
+          location: "New Location",
+          category: "social",
+          startDatetime: "2026-06-01T14:00",
+          endDatetime: "2026-06-01T16:00",
+        },
+        { userId: "owner-id", role: "organizer" },
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.id).toBe("event-1");
+        expect(result.value.title).toBe("New Title");
+        expect(result.value.description).toBe("New description.");
+        expect(result.value.location).toBe("New Location");
+        expect(result.value.category).toBe("social");
+        expect(result.value.startDatetime).toEqual(new Date("2026-06-01T14:00"));
+        expect(result.value.endDatetime).toEqual(new Date("2026-06-01T16:00"));
+        expect(result.value.status).toBe("draft");
+        expect(result.value.organizerId).toBe("owner-id");
+        expect(result.value.updatedAt).toEqual(new Date("2026-04-22T10:00:00.000Z"));
+      }
+
+      const stored = await repository.findById("event-1");
+      expect(stored?.title).toBe("New Title");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
