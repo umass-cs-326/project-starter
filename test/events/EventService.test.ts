@@ -876,4 +876,66 @@ describe("EventService", () => {
       jest.useRealTimers();
     }
   });
+
+  it("rejects editEvent when a required field is blank and leaves the event unchanged", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "draft", organizerId: "owner-id" }),
+    );
+
+    const result = await service.editEvent(
+      "event-1",
+      {
+        title: "   ",
+        description: "Some description.",
+        location: "Somewhere",
+        category: "social",
+        startDatetime: "2026-06-01T14:00",
+        endDatetime: "2026-06-01T16:00",
+      },
+      { userId: "owner-id", role: "organizer" },
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("ValidationError");
+      expect(result.value.message).toBe("Title is required.");
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.title).toBe("Launch Party");
+  });
+
+  it("rejects editEvent when end time is not after start time", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "draft", organizerId: "owner-id" }),
+    );
+
+    const result = await service.editEvent(
+      "event-1",
+      {
+        title: "Valid Title",
+        description: "Valid description.",
+        location: "Somewhere",
+        category: "social",
+        startDatetime: "2026-06-01T16:00",
+        endDatetime: "2026-06-01T14:00",
+      },
+      { userId: "owner-id", role: "organizer" },
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("ValidationError");
+      expect(result.value.message).toBe("End time must be after start time.");
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.title).toBe("Launch Party");
+  });
 });
