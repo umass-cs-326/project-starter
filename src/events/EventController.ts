@@ -371,7 +371,7 @@ class EventController implements IEventController {
     const result = await this.service.getEventDetailById(eventId, actor);
 
     if (result.ok === false) {
-      const status = this.mapLifecycleErrorStatus(result.value);
+      const status = this.mapErrorToStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(this.logger, `Load event detail failed for event "${eventId}": ${result.value.message}`);
       res.status(status).render("partials/error", {
