@@ -218,28 +218,19 @@ describe("EventService", () => {
     }
   });
 
-  it("normalizes an unknown timeframe to all", async () => {
+  it("returns an InvalidFilterError for an unrecognised timeframe", async () => {
     const repository = CreateInMemoryEventRepository();
     const service = CreateEventService(repository);
 
-    await repository.save(
-      buildEvent({
-        id: "published-event",
-        status: "published",
-        startDatetime: new Date("2026-04-16T18:00:00.000Z"),
-        endDatetime: new Date("2026-04-16T20:00:00.000Z"),
-      }),
-    );
-
     const result = await service.listPublishedEvents(
-      { category: "", timeframe: "unknown" as "all" },
+      { category: "", timeframe: "unknown" },
       new Date("2026-04-15T12:00:00.000Z"),
     );
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.value.filters.timeframe).toBe("all");
-      expect(result.value.events.map((event) => event.id)).toEqual(["published-event"]);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidFilterError");
+      expect(result.value.message).toContain("unknown");
     }
   });
 

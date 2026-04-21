@@ -14,6 +14,7 @@ import {
   DatabaseError,
   EventNotFoundError,
   InvalidEventStateTransitionError,
+  InvalidFilterError,
   UnauthorizedUserError,
   UnauthorizedEventLifecycleError,
   ValidationError,
@@ -42,7 +43,7 @@ export interface IEventService {
   listPublishedEvents(
     filters: { category: string; timeframe: string },
     now?: Date,
-  ): Promise<Result<EventListViewData, never>>;
+  ): Promise<Result<EventListViewData, AppError>>;
   getEventById(
     eventId: string,
     actor: ActingUser,
@@ -210,10 +211,24 @@ class EventService implements IEventService {
   async listPublishedEvents(
     filters: { category: string; timeframe: string },
     now: Date = new Date(),
-  ): Promise<Result<EventListViewData, never>> {
+  ): Promise<Result<EventListViewData, AppError>> {
+    const rawTimeframe = filters.timeframe.trim();
+    if (
+      rawTimeframe !== "" &&
+      rawTimeframe !== "all" &&
+      rawTimeframe !== "week" &&
+      rawTimeframe !== "weekend"
+    ) {
+      return Err(
+        InvalidFilterError(
+          `Invalid timeframe: "${rawTimeframe}". Must be "all", "week", or "weekend".`,
+        ),
+      );
+    }
+
     const normalizedFilters: EventListFilters = {
       category: filters.category.trim(),
-      timeframe: this.normalizeTimeframe(filters.timeframe),
+      timeframe: this.normalizeTimeframe(rawTimeframe),
     };
 
     const events = await this.events.findAll();
