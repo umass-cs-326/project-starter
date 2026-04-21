@@ -54,7 +54,7 @@ export interface IEventService {
   getEventDetailById(
     eventId: string,
     actor: ActingUser,
-  ): Promise<Result<EventDetailViewData, EventLifecycleError>>;
+  ): Promise<Result<EventDetailViewData, AppError>>;
   createEvent(
     input: CreateEventInput,
     organizerId: string,
@@ -75,6 +75,7 @@ export interface IEventService {
   getDashboardData(
     actor: ActingUser,
   ): Promise<Result<OrganizerDashboardData, AppError>>;
+  getArchive(category?: string): Promise<Result<Event[], AppError>>;
 }
 
 class EventService implements IEventService {
@@ -226,10 +227,14 @@ class EventService implements IEventService {
     );
   }
 
+  private isPastEvent(event: Event, now: Date = new Date()): boolean {
+    return event.endDatetime.getTime() <= now.getTime();
+  }
+
   private getPublishTransitionError(event: Event): EventLifecycleError | null {
     if (event.status === "draft") {
       if (this.isPastEvent(event)) {
-        return Errors.InvalidEventStateTransitionError(
+        return InvalidEventStateTransitionError(
           "Past events cannot be published.",
         );
       }
@@ -255,7 +260,7 @@ class EventService implements IEventService {
   private getCancelTransitionError(event: Event): EventLifecycleError | null {
     if (event.status === "published") {
       if (this.isPastEvent(event)) {
-        return Errors.InvalidEventStateTransitionError(
+        return InvalidEventStateTransitionError(
           "Past events cannot be cancelled.",
         );
       }
@@ -283,7 +288,7 @@ class EventService implements IEventService {
   private getEditStateError(event: Event): EventLifecycleError | null {
     if (event.status === "draft" || event.status === "published") {
       if (this.isPastEvent(event)) {
-        return Errors.InvalidEventStateTransitionError(
+        return InvalidEventStateTransitionError(
           "Past events cannot be edited.",
         );
       }
@@ -356,28 +361,6 @@ class EventService implements IEventService {
     }
 
     return Ok(event);
-  }
-
-  async getEventDetailById(
-    eventId: string,
-    actor: ActingUser,
-  ): Promise<Result<EventDetailViewData, EventLifecycleError>> {
-    const eventResult = await this.getEventById(eventId, actor);
-    if (eventResult.ok === false) {
-      return eventResult;
-    }
-
-    const event = eventResult.value;
-    let organizerName = "Unknown Organizer";
-
-    if (this.users) {
-      const userResult = await this.users.findById(event.organizerId);
-      if (userResult.ok && userResult.value) {
-        organizerName = userResult.value.displayName;
-      }
-    }
-
-    return Ok({ event, organizerName });
   }
 
   async createEvent(
