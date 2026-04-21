@@ -690,4 +690,28 @@ describe("EventService", () => {
       jest.useRealTimers();
     }
   });
+
+  it("rejects editEvent for a nonexistent event id", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    const result = await service.editEvent(
+      "missing-event",
+      {
+        title: "Doesn't matter",
+        description: "Doesn't matter",
+        location: "Doesn't matter",
+        category: "social",
+        startDatetime: "2026-06-01T14:00",
+        endDatetime: "2026-06-01T16:00",
+      },
+      { userId: "owner-id", role: "organizer" },
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("EventNotFoundError");
+      expect(result.value.message).toBe("Event ID does not exist.");
+    }
+  });
 });
