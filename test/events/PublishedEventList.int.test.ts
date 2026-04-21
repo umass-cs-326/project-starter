@@ -41,6 +41,12 @@ function buildFutureDate(daysFromNow: number, hourUtc: number): Date {
   return date;
 }
 
+function daysToWeekend(): number {
+  const day = new Date().getUTCDay();
+  if (day === 0 || day === 6) return 0; // today is already Sat or Sun
+  return 6 - day; // days until next Saturday
+}
+
 function createPublishedEventListApp(seedEvents: Event[]) {
   const fakeUser = (role: UserRole): IAuthenticatedUser => ({
     id: `${role}-user`,
@@ -157,14 +163,15 @@ describe("Published event list rendering", () => {
   });
 
   it("renders only the results partial for htmx filter requests", async () => {
+    const offset = daysToWeekend();
     const app = createPublishedEventListApp([
       buildEvent({
         id: "weekend-event",
         title: "Weekend Showcase",
         category: "social",
         status: "published",
-        startDatetime: buildFutureDate(2, 18),
-        endDatetime: buildFutureDate(2, 20),
+        startDatetime: buildFutureDate(offset, 12),
+        endDatetime: buildFutureDate(offset + 30, 12),
       }),
     ]);
     const agent = request.agent(app);
@@ -182,5 +189,70 @@ describe("Published event list rendering", () => {
     expect(response.text).toContain("Weekend Showcase");
     expect(response.text).not.toContain("<!doctype html>");
     expect(response.text).not.toContain("Browse Events");
+  });
+
+  it("returns 400 for an unrecognised timeframe query parameter", async () => {
+    const app = createPublishedEventListApp([]);
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "user@app.test", password: "password123" });
+
+    const response = await agent.get("/events?timeframe=garbage");
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Invalid timeframe");
+  });
+
+  it("returns a partial error fragment for an htmx request with an invalid timeframe", async () => {
+    const app = createPublishedEventListApp([]);
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "user@app.test", password: "password123" });
+
+    const response = await agent
+      .get("/events?timeframe=garbage")
+      .set("HX-Request", "true");
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Invalid timeframe");
+    expect(response.text).not.toContain("<!doctype html>");
+    expect(response.text).not.toContain("Browse Events");
+  });
+
+  it("shows all events when no filters are provided", async () => {
+    const app = createPublishedEventListApp([
+      buildEvent({
+        id: "event-a",
+        title: "Alpha Event",
+        status: "published",
+        startDatetime: buildFutureDate(1, 18),
+        endDatetime: buildFutureDate(1, 20),
+      }),
+      buildEvent({
+        id: "event-b",
+        title: "Beta Event",
+        status: "published",
+        startDatetime: buildFutureDate(3, 18),
+        endDatetime: buildFutureDate(3, 20),
+      }),
+    ]);
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "user@app.test", password: "password123" });
+
+    const response = await agent.get("/events");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("Alpha Event");
+    expect(response.text).toContain("Beta Event");
   });
 });

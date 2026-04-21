@@ -1,9 +1,8 @@
 import type { Response } from "express";
 import type { IAppBrowserSession } from "../session/AppSession";
 import type { ILoggingService } from "../service/LoggingService";
-import type { ActingUser, CreateEventInput, IEventService } from "./EventService";
+import type { ActingUser, IEventService } from "./EventService";
 import type { AppError, EventError, EventLifecycleError } from "./errors";
-import type { EventListTimeframe } from "../types/event";
 
 export interface EventFormValues {
   title: string;
@@ -151,21 +150,6 @@ class EventController implements IEventController {
     return {
       userId: authenticatedUser.userId,
       role,
-    };
-  }
-
-  private normalizeListQuery(query: { category?: string; timeframe?: string }): {
-    category: string;
-    timeframe: EventListTimeframe;
-  } {
-    const category = typeof query.category === "string" ? query.category : "";
-    const timeframe = query.timeframe === "week" || query.timeframe === "weekend"
-      ? query.timeframe
-      : "all";
-
-    return {
-      category,
-      timeframe,
     };
   }
 
@@ -323,14 +307,30 @@ class EventController implements IEventController {
     query: { category?: string; timeframe?: string },
     session: IAppBrowserSession,
   ): Promise<void> {
-    const normalizedQuery = this.normalizeListQuery(query);
-    const result = await this.service.listPublishedEvents(normalizedQuery);
+    const category = typeof query.category === "string" ? query.category : "";
+    const timeframe = typeof query.timeframe === "string" ? query.timeframe : "";
+    const result = await this.service.listPublishedEvents({ category, timeframe });
 
     if (result.ok === false) {
-      this.logger.error("Load published event list failed.");
-      res.status(500).render("partials/error", {
-        message: "Unable to load events.",
-        layout: false,
+      const isHtmxRequest = res.req?.get("HX-Request") === "true";
+      const status = result.value.name === "InvalidFilterError" ? 400 : 500;
+      const log = status >= 500 ? this.logger.error : this.logger.warn;
+      log.call(this.logger, `Event list failed: ${result.value.message}`);
+
+      if (isHtmxRequest) {
+        res.status(status).render("partials/error", {
+          message: result.value.message,
+          layout: false,
+        });
+        return;
+      }
+
+      res.status(status).render("events/index", {
+        session,
+        pageError: result.value.message,
+        events: [],
+        filters: { category, timeframe: "all" },
+        availableCategories: [],
       });
       return;
     }
@@ -397,17 +397,35 @@ class EventController implements IEventController {
     session: IAppBrowserSession,
   ): Promise<void> {
     const result = await this.service.createEvent(input, organizerId);
+    const isHtmxRequest = res.req?.get("HX-Request") === "true";
 
     if (result.ok === false) {
       const status = this.mapErrorStatus(result.value);
       const log = status >= 500 ? this.logger.error : this.logger.warn;
       log.call(this.logger, `Create event failed: ${result.value.message}`);
       res.status(status);
+
+      if (isHtmxRequest) {
+        res.render("events/partials/create-form", {
+          layout: false,
+          formValues: input,
+          pageError: result.value.message,
+        });
+        return;
+      }
+
       await this.showCreateEventForm(res, session, input, result.value.message);
       return;
     }
 
     this.logger.info(`Created event ${result.value.id} for organizer ${organizerId}`);
+
+    if (isHtmxRequest) {
+      res.set("HX-Redirect", "/home");
+      res.status(200).send("");
+      return;
+    }
+
     res.redirect("/home");
   }
 

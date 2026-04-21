@@ -9,6 +9,7 @@ export type AppError =
   | { name: "UnauthorizedEventLifecycleError"; message: string }
   | { name: "UnauthorizedUserError"; message: string }
   | { name: "InvalidEventStateTransitionError"; message: string }
+  | { name: "InvalidFilterError"; message: string }
   | { name: "DatabaseError"; message: string };
 
 export type EventError = Extract<AppError, { name: "ValidationError" }>;
@@ -38,4 +39,5 @@ export const EventNotFoundError = createError("EventNotFoundError");
 export const UnauthorizedEventLifecycleError = createError("UnauthorizedEventLifecycleError");
 export const UnauthorizedUserError = createError("UnauthorizedUserError");
 export const InvalidEventStateTransitionError = createError("InvalidEventStateTransitionError");
+export const InvalidFilterError = createError("InvalidFilterError");
 export const DatabaseError = createError("DatabaseError");

@@ -147,7 +147,8 @@ describe("Event creation HTTP flow", () => {
 
     expect(response.status).toBe(200);
     expect(response.text).toContain("Create Event");
-    expect(response.text).toContain('form method="post" action="/events"');
+    expect(response.text).toContain('action="/events"');
+    expect(response.text).toContain('hx-post="/events"');
     expect(response.text).toContain('name="title"');
     expect(response.text).toContain('name="startDatetime"');
     expect(response.text).toContain('name="endDatetime"');
@@ -202,6 +203,106 @@ describe("Event creation HTTP flow", () => {
 
     const homeResponse = await agent.get("/home");
     expect(homeResponse.text).toContain("Create Event");
+  });
+
+  it("re-renders the form with a validation error when description is missing", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent.post("/events").type("form").send({
+      title: "Launch Party",
+      description: "",
+      location: "Campus Center",
+      category: "social",
+      startDatetime: "2026-05-01T18:00",
+      endDatetime: "2026-05-01T20:00",
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Description is required.");
+    expect(response.text).toContain('value="Launch Party"');
+  });
+
+  it("re-renders the form with a validation error when end time is before start time", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent.post("/events").type("form").send({
+      title: "Launch Party",
+      description: "Celebrate the release.",
+      location: "Campus Center",
+      category: "social",
+      startDatetime: "2026-05-01T20:00",
+      endDatetime: "2026-05-01T18:00",
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("End time must be after start time.");
+  });
+
+  it("returns a form partial without a full page layout on htmx validation failure", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events")
+      .type("form")
+      .set("HX-Request", "true")
+      .send({
+        title: "",
+        description: "Celebrate the release.",
+        location: "Campus Center",
+        category: "social",
+        startDatetime: "2026-05-01T18:00",
+        endDatetime: "2026-05-01T20:00",
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Title is required.");
+    expect(response.text).toContain('value="Campus Center"');
+    expect(response.text).not.toContain("<!doctype html>");
+    expect(response.text).not.toContain("Create Event</h1>");
+  });
+
+  it("responds with HX-Redirect on a successful htmx form submission", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "admin@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events")
+      .type("form")
+      .set("HX-Request", "true")
+      .send({
+        title: "Launch Party",
+        description: "Celebrate the release.",
+        location: "Campus Center",
+        category: "social",
+        startDatetime: "2026-05-01T18:00",
+        endDatetime: "2026-05-01T20:00",
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["hx-redirect"]).toBe("/home");
   });
 });
 

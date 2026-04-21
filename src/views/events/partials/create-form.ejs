@@ -1,0 +1,79 @@
+<section id="create-event-form" class="max-w-3xl p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
+  <% if (pageError) { %>
+    <%- include("../../partials/error", { message: pageError }) %>
+  <% } %>
+  <form
+    method="post"
+    action="/events"
+    hx-post="/events"
+    hx-target="#create-event-form"
+    hx-swap="outerHTML"
+    class="grid gap-2.5"
+  >
+    <label for="title" class="text-sm font-medium">Title</label>
+    <input
+      id="title"
+      name="title"
+      type="text"
+      required
+      value="<%= formValues.title %>"
+      class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:outline-2 focus:outline-blue-500/20 focus:border-blue-500"
+    />
+
+    <label for="description" class="text-sm font-medium">Description</label>
+    <textarea
+      id="description"
+      name="description"
+      required
+      rows="4"
+      class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:outline-2 focus:outline-blue-500/20 focus:border-blue-500"
+    ><%= formValues.description %></textarea>
+
+    <label for="location" class="text-sm font-medium">Location</label>
+    <input
+      id="location"
+      name="location"
+      type="text"
+      required
+      value="<%= formValues.location %>"
+      class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:outline-2 focus:outline-blue-500/20 focus:border-blue-500"
+    />
+
+    <label for="category" class="text-sm font-medium">Category</label>
+    <input
+      id="category"
+      name="category"
+      type="text"
+      required
+      value="<%= formValues.category %>"
+      class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:outline-2 focus:outline-blue-500/20 focus:border-blue-500"
+    />
+
+    <label for="startDatetime" class="text-sm font-medium">Start</label>
+    <input
+      id="startDatetime"
+      name="startDatetime"
+      type="datetime-local"
+      required
+      value="<%= formValues.startDatetime %>"
+      class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:outline-2 focus:outline-blue-500/20 focus:border-blue-500"
+    />
+
+    <label for="endDatetime" class="text-sm font-medium">End</label>
+    <input
+      id="endDatetime"
+      name="endDatetime"
+      type="datetime-local"
+      required
+      value="<%= formValues.endDatetime %>"
+      class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:outline-2 focus:outline-blue-500/20 focus:border-blue-500"
+    />
+
+    <button
+      type="submit"
+      class="mt-1 px-4 py-2.5 rounded-lg bg-blue-600 text-white font-medium cursor-pointer hover:bg-blue-700"
+    >
+      Save Draft
+    </button>
+  </form>
+</section>
