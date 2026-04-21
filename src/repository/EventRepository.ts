@@ -1,4 +1,4 @@
-import type { Event, EventStatus, EventDashboardData } from "../types/event";
+import type { Event, EventStatus, OrganizerDashboardData } from "../types/event";
 
 export type EventUpdateInput = Pick<
   Event,
@@ -13,9 +13,9 @@ export interface IEventRepository {
   updateStatusById(id: string, status: EventStatus): Promise<Event | undefined>;
   findAll(): Promise<Event[]>;
   getAllEvents(): Promise<Event[]>;
-  getDashboardData(): Promise<EventDashboardData>;
-  getEventsByOrganizer(organizerId: string): Promise<EventDashboardData>;
-  getArchivedEvents(category?: string): Promise<Event[]>
+  getDashboardData(): Promise<OrganizerDashboardData>;
+  getEventsByOrganizer(organizerId: string): Promise<OrganizerDashboardData>;
+  getArchivedEvents(category?: string): Promise<Event[]>;
 }
 
 class InMemoryEventRepository implements IEventRepository {
@@ -84,7 +84,7 @@ class InMemoryEventRepository implements IEventRepository {
     return [...this.events.values()];
   }
 
-  public async getDashboardData(): Promise<EventDashboardData> {
+  public async getDashboardData(): Promise<OrganizerDashboardData> {
     const now = new Date();
 
     const allEvents = await this.getAllEvents();
@@ -113,34 +113,32 @@ class InMemoryEventRepository implements IEventRepository {
       published: [], 
       cancelled: [], 
       past: [] 
-    } as EventDashboardData);
+    } as OrganizerDashboardData);
   }
 
-  public async getEventsByOrganizer(organizerId: string): Promise<EventDashboardData> {
+  public async getEventsByOrganizer(organizerId: string): Promise<OrganizerDashboardData> {
     const allEvents = await this.getDashboardData();
 
     return {
       drafts: allEvents.drafts.filter(e => e.organizerId === organizerId),
       published: allEvents.published.filter(e => e.organizerId === organizerId),
       cancelled: allEvents.cancelled.filter(e => e.organizerId === organizerId),
-      past: allEvents.past.filter(e => e.organizerId === organizerId)
+      past: allEvents.past.filter(e => e.organizerId === organizerId),
     };
   }
 
   public async getArchivedEvents(category?: string): Promise<Event[]> {
     const now = new Date();
-    let events = (await this.getAllEvents()).filter(e => {
-      const isPast = e.status === 'published' && new Date(e.endDatetime) < now;
+    const events = (await this.getAllEvents()).filter(e => {
+      const isPast = e.status === "published" && new Date(e.endDatetime) < now;
       const matchesCategory = !category || e.category === category;
       return isPast && matchesCategory;
     });
 
-    // reverse chronological order
-    return events.sort((a, b) => 
-      new Date(b.endDatetime).getTime() - new Date(a.endDatetime).getTime()
+    return events.sort(
+      (a, b) => new Date(b.endDatetime).getTime() - new Date(a.endDatetime).getTime(),
     );
   }
-
 }
 
 export function CreateInMemoryEventRepository(): IEventRepository {

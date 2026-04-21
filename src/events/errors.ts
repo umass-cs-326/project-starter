@@ -11,15 +11,25 @@ export type AppError =
   | { name: "InvalidEventStateTransitionError"; message: string }
   | { name: "DatabaseError"; message: string };
 
+export type EventError = Extract<AppError, { name: "ValidationError" }>;
+
+export type EventLifecycleError = Extract<
+  AppError,
+  | { name: "EventNotFoundError" }
+  | { name: "UnauthorizedEventLifecycleError" }
+  | { name: "InvalidEventStateTransitionError" }
+>;
+
 /**
  * A private helper to generate factory functions.
  * This ensures every error object follows the AppError shape.
  */
-const createError = (name: AppError["name"]) => 
-  (message: string): AppError => ({
+const createError =
+  <TName extends AppError["name"]>(name: TName) =>
+  (message: string): Extract<AppError, { name: TName }> => ({
     name,
     message,
-  });
+  } as Extract<AppError, { name: TName }>);
 
 // --- Exported Factory Functions ---
 

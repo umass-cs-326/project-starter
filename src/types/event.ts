@@ -29,7 +29,7 @@ export interface Event {
  * Feature 8 specific: A helper type for the Service to return
  * so the Controller can easily render the grouped dashboard.
  */
-export interface EventDashboardData {
+export interface OrganizerDashboardData {
   drafts: Event[];
   published: Event[];
   cancelled: Event[];
@@ -50,9 +50,9 @@ export interface EventListViewData {
 }
 
 /**
- * Feature 2: View model returned by getEventDetailById.
- * Enriches the core Event with the organizer's display name
- * so the detail template does not need a separate user lookup.
+ * Feature 2: The view model returned by getEventDetailById.
+ * Enriches the core Event with the organizer's display name so the
+ * controller and template never have to perform a separate user lookup.
  */
 export interface EventDetailViewData {
   event: Event;
