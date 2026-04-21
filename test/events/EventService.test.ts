@@ -4,6 +4,11 @@ import { CreateInMemoryEventRepository } from "../../src/events/InMemoryEventRep
 import { CreateInMemoryRsvpRepository } from "../../src/events/InMemoryRsvpRepository";
 import { CreateEventService, type SessionContext } from "../../src/events/EventService";
 
+const adminCtx = { userId: "user-admin", role: "admin" as const };
+const staffCtx = { userId: "user-staff", role: "staff" as const };
+const staffCtx2 = { userId: "user-staff-2", role: "staff" as const };
+const userCtx2 = { userId: "user-member", role: "user" as const };
+
 function eventRecord(
   id: string,
   overrides: Partial<IEventRecord> = {},
@@ -57,6 +62,24 @@ function userCtx(overrides: Partial<SessionContext> = {}): SessionContext {
     ...overrides,
   };
 }
+
+function createService() {
+  return CreateEventService(
+    CreateInMemoryEventRepository(),
+    CreateInMemoryRsvpRepository(),
+    CreateInMemoryUserRepository(),
+  );
+}
+
+const validInput = {
+  title: "Test Event",
+  description: "A test event",
+  location: "Room 101",
+  startTime: "2099-01-01T10:00",
+  endTime: "2099-01-01T12:00",
+  capacity: null,
+  tags: [],
+};
 
 describe("EventService filters", () => {
   it("returns all upcoming published events when no filters are provided", async () => {
@@ -168,6 +191,201 @@ describe("EventService filters", () => {
     if (!result.ok) {
       expect(result.value.name).toBe("InvalidFilterValue");
       expect(result.value.message).toContain("Category");
+    }
+  });
+});
+
+// ── Feature 1 — Event Creation ────────────────────────────────────
+
+describe("EventService.createEvent", () => {
+  it("happy path: staff can create a draft event", async () => {
+    const service = createService();
+    const result = await service.createEvent(staffCtx, validInput);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.title).toBe("Test Event");
+      expect(result.value.status).toBe("draft");
+      expect(result.value.organizerId).toBe("user-staff");
+    }
+  });
+
+  it("happy path: admin can create a draft event", async () => {
+    const service = createService();
+    const result = await service.createEvent(adminCtx, validInput);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.status).toBe("draft");
+      expect(result.value.organizerId).toBe("user-admin");
+    }
+  });
+
+  it("error: member cannot create an event", async () => {
+    const service = createService();
+    const result = await service.createEvent(userCtx2, validInput);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("Forbidden");
+    }
+  });
+
+  it("error: title is required", async () => {
+    const service = createService();
+    const result = await service.createEvent(staffCtx, { ...validInput, title: "" });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("ValidationError");
+      if (result.value.name === "ValidationError") {
+        expect(result.value.fields?.title).toBeDefined();
+      }
+    }
+  });
+
+  it("error: location is required", async () => {
+    const service = createService();
+    const result = await service.createEvent(staffCtx, { ...validInput, location: "" });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("ValidationError");
+      if (result.value.name === "ValidationError") {
+        expect(result.value.fields?.location).toBeDefined();
+      }
+    }
+  });
+
+  it("error: endTime must be after startTime", async () => {
+    const service = createService();
+    const result = await service.createEvent(staffCtx, {
+      ...validInput,
+      startTime: "2099-01-01T12:00",
+      endTime: "2099-01-01T10:00",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("ValidationError");
+      if (result.value.name === "ValidationError") {
+        expect(result.value.fields?.endTime).toBeDefined();
+      }
+    }
+  });
+
+  it("error: startTime must be in the future", async () => {
+    const service = createService();
+    const result = await service.createEvent(staffCtx, {
+      ...validInput,
+      startTime: "2000-01-01T10:00",
+      endTime: "2000-01-01T12:00",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("ValidationError");
+      if (result.value.name === "ValidationError") {
+        expect(result.value.fields?.startTime).toBeDefined();
+      }
+    }
+  });
+
+  it("error: capacity must be a positive integer", async () => {
+    const service = createService();
+    const result = await service.createEvent(staffCtx, { ...validInput, capacity: -5 });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("ValidationError");
+    }
+  });
+
+  it("sets organizerId from session not from input", async () => {
+    const service = createService();
+    const result = await service.createEvent(staffCtx, validInput);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.organizerId).toBe(staffCtx.userId);
+    }
+  });
+});
+
+// ── Feature 2 — Event Detail Page ────────────────────────────────
+
+describe("EventService.getEventById", () => {
+  it("happy path: returns a published event to any authenticated user", async () => {
+    const service = createService();
+    const created = await service.createEvent(staffCtx, validInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    await service.publishEvent(staffCtx, created.value.id);
+    const result = await service.getEventById(userCtx2, created.value.id);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.status).toBe("published");
+    }
+  });
+
+  it("happy path: staff can view their own draft event", async () => {
+    const service = createService();
+    const created = await service.createEvent(staffCtx, validInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const result = await service.getEventById(staffCtx, created.value.id);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.status).toBe("draft");
+    }
+  });
+
+  it("happy path: admin can view any draft event", async () => {
+    const service = createService();
+    const created = await service.createEvent(staffCtx, validInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const result = await service.getEventById(adminCtx, created.value.id);
+    expect(result.ok).toBe(true);
+  });
+
+  it("error: returns EventNotFound for a missing event", async () => {
+    const service = createService();
+    const result = await service.getEventById(staffCtx, "non-existent-id");
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("EventNotFound");
+    }
+  });
+
+  it("error: member cannot view a draft event", async () => {
+    const service = createService();
+    const created = await service.createEvent(staffCtx, validInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const result = await service.getEventById(userCtx2, created.value.id);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("EventNotFound");
+    }
+  });
+
+  it("error: staff cannot view another staff member's draft event", async () => {
+    const service = createService();
+    const created = await service.createEvent(staffCtx, validInput);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const result = await service.getEventById(staffCtx2, created.value.id);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("EventNotFound");
     }
   });
 });
