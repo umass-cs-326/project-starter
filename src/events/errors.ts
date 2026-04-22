@@ -37,6 +37,12 @@ const createError =
     message,
   } as Extract<AppError, { name: TName }>);
 
+  export function isEventNotFoundError(
+  error: AppError,
+): error is { name: "EventNotFoundError"; message: string } {
+  return error.name === "EventNotFoundError";
+}
+
 // --- Exported Factory Functions ---
 
 export const ValidationError = createError("ValidationError");
