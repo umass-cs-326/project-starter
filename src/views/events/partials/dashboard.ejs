@@ -1,4 +1,9 @@
 ﻿<div id="dashboard-content" class="space-y-10">
+  <% if (typeof dashboardError !== 'undefined' && dashboardError) { %>
+    <div class="p-4 rounded-xl border border-red-200 bg-red-50 text-red-800">
+      <p class="text-sm font-medium"><%= dashboardError %></p>
+    </div>
+  <% } %>
   <div class="flex items-center justify-between">
     <div>
       <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Event Dashboard</h1>
