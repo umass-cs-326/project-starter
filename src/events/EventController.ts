@@ -491,7 +491,14 @@ class EventController implements IEventController {
         event.status === "cancelled"
           ? "Cancelled events cannot be edited."
           : "Past events cannot be edited.";
-      res.status(400).render("partials/error", { message, layout: false });
+      const isHtmxRequest = res.req?.get("HX-Request") === "true";
+      if (isHtmxRequest) {
+        res.status(400).render("partials/error", { message, layout: false });
+        return;
+      }
+      const detail = await this.service.getEventDetailById(eventId, actor);
+      const organizerName = detail.ok ? detail.value.organizerName : null;
+      res.status(400).render("events/detail", { session, event, organizerName, pageError: message });
       return;
     }
 
