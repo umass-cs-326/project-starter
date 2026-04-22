@@ -706,4 +706,29 @@ describe("Event edit form submit HTTP flow", () => {
     expect(response.status).toBe(200);
     expect(response.headers["hx-redirect"]).toBe("/events/event-to-edit");
   });
+
+  it("returns 400 and an error message when submitting the edit form for a cancelled event", async () => {
+    const app = createEditTestApp(buildEditableEvent({ status: "cancelled" }));
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .send({
+        title: "Updated Title",
+        description: "Updated description.",
+        location: "New Location",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Cancelled events cannot be edited.");
+  });
 });
