@@ -57,4 +57,20 @@ describe("EventService.getEventDetailById — draft visibility", () => {
       expect(result.value.event.organizerId).toBe(OWNER.userId);
     }
   });
+
+  it("blocks a non-owner organizer from viewing a draft event with UnauthorizedEventLifecycleError", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "draft", organizerId: OWNER.userId }),
+    );
+
+    const result = await service.getEventDetailById("event-1", OTHER_ORGANIZER);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+    }
+  });
 });
