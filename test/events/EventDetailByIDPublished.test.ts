@@ -55,5 +55,20 @@ describe("EventService.getEventDetailById — published events", () => {
       expect(result.value.event.title).toBe("Annual Conference");
     }
   });
-    
+    it("populates organizerName from the user repository when available", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const userRepo = buildMockUserRepo([{ id: "org-1", displayName: "Alice Organizer" }]);
+    const service = CreateEventService(repository, userRepo);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "published", organizerId: "org-1" }),
+    );
+
+    const result = await service.getEventDetailById("event-1", MEMBER);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.organizerName).toBe("Alice Organizer");
+    }
+  });
 });
