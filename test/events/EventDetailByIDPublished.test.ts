@@ -71,4 +71,17 @@ describe("EventService.getEventDetailById — published events", () => {
       expect(result.value.organizerName).toBe("Alice Organizer");
     }
   });
+    it("defaults organizerName to 'Unknown Organizer' when no user repository is provided", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(buildEvent({ id: "event-1", status: "published" }));
+
+    const result = await service.getEventDetailById("event-1", MEMBER);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.organizerName).toBe("Unknown Organizer");
+    }
+  });
 });
