@@ -17,11 +17,19 @@ import {
   touchAppSession,
 } from "./session/AppSession";
 import { ILoggingService } from "./service/LoggingService";
+import type { IEventController } from "./events/eventController";
+import type { RSVPDashboardController } from './rsvps/RSVPDashboardController'
+import { OrganizerDashboardController } from "./events/OrganizerDashboardController";
+import type { IAttendeeController } from "./rsvp/attendeeController";
 
 type AsyncRequestHandler = RequestHandler;
 
 function asyncHandler(fn: AsyncRequestHandler) {
-  return function wrapped(req: Request, res: Response, next: (value?: unknown) => void) {
+  return function wrapped(
+    req: Request,
+    res: Response,
+    next: (value?: unknown) => void
+  ) {
     return Promise.resolve(fn(req, res, next)).catch(next);
   };
 }
@@ -35,6 +43,10 @@ class ExpressApp implements IApp {
 
   constructor(
     private readonly authController: IAuthController,
+    private readonly eventController: IEventController,
+    private readonly rsvpDashboardController: RSVPDashboardController,
+    private readonly organizerDashboardController: OrganizerDashboardController,
+    private readonly attendeeController: IAttendeeController,
     private readonly logger: ILoggingService,
   ) {
     this.app = express();
@@ -44,7 +56,6 @@ class ExpressApp implements IApp {
   }
 
   private registerMiddleware(): void {
-    // Serve static files from src/static (create this directory to add your own assets)
     this.app.use(express.static(path.join(process.cwd(), "src/static")));
     this.app.use(
       session({
@@ -56,7 +67,7 @@ class ExpressApp implements IApp {
           httpOnly: true,
           sameSite: "lax",
         },
-      }),
+      })
     );
     this.app.use(Layouts);
     this.app.use(express.urlencoded({ extended: true }));
@@ -72,10 +83,6 @@ class ExpressApp implements IApp {
     return req.get("HX-Request") === "true";
   }
 
-  /**
-   * Middleware helper: returns true if the request is from an authenticated user.
-   * If the user is not authenticated, it handles the response (redirect or 401).
-   */
   private requireAuthenticated(req: Request, res: Response): boolean {
     const store = sessionStore(req);
     touchAppSession(store);
@@ -97,16 +104,11 @@ class ExpressApp implements IApp {
     return false;
   }
 
-  /**
-   * Middleware helper: returns true if the authenticated user has one of the
-   * allowed roles. Calls requireAuthenticated first, so unauthenticated
-   * requests are handled automatically.
-   */
   private requireRole(
     req: Request,
     res: Response,
     allowedRoles: UserRole[],
-    message: string,
+    message: string
   ): boolean {
     if (!this.requireAuthenticated(req, res)) {
       return false;
@@ -118,7 +120,7 @@ class ExpressApp implements IApp {
     }
 
     this.logger.warn(
-      `Blocked unauthorized request for role ${currentUser?.role ?? "unknown"}`,
+      `Blocked unauthorized request for role ${currentUser?.role ?? "unknown"}`
     );
     res.status(403).render("partials/error", {
       message: AuthorizationRequired(message).message,
@@ -128,7 +130,7 @@ class ExpressApp implements IApp {
   }
 
   private registerRoutes(): void {
-    // ── Public routes ────────────────────────────────────────────────
+    // Public routes
 
     this.app.get(
       "/",
@@ -136,7 +138,7 @@ class ExpressApp implements IApp {
         this.logger.info("GET /");
         const store = sessionStore(req);
         res.redirect(isAuthenticatedSession(store) ? "/home" : "/login");
-      }),
+      })
     );
 
     this.app.get(
@@ -151,26 +153,32 @@ class ExpressApp implements IApp {
         }
 
         await this.authController.showLogin(res, browserSession);
-      }),
+      })
     );
 
     this.app.post(
       "/login",
       asyncHandler(async (req, res) => {
         const email = typeof req.body.email === "string" ? req.body.email : "";
-        const password = typeof req.body.password === "string" ? req.body.password : "";
-        await this.authController.loginFromForm(res, email, password, sessionStore(req));
-      }),
+        const password =
+          typeof req.body.password === "string" ? req.body.password : "";
+        await this.authController.loginFromForm(
+          res,
+          email,
+          password,
+          sessionStore(req)
+        );
+      })
     );
 
     this.app.post(
       "/logout",
       asyncHandler(async (req, res) => {
         await this.authController.logoutFromForm(res, sessionStore(req));
-      }),
+      })
     );
 
-    // ── Admin routes ─────────────────────────────────────────────────
+    // Admin routes
 
     this.app.get(
       "/admin/users",
@@ -181,7 +189,7 @@ class ExpressApp implements IApp {
 
         const browserSession = recordPageView(sessionStore(req));
         await this.authController.showAdminUsers(res, browserSession);
-      }),
+      })
     );
 
     this.app.post(
@@ -206,9 +214,9 @@ class ExpressApp implements IApp {
             password: typeof req.body.password === "string" ? req.body.password : "",
             role,
           },
-          touchAppSession(sessionStore(req)),
+          touchAppSession(sessionStore(req))
         );
-      }),
+      })
     );
 
     this.app.post(
@@ -232,13 +240,180 @@ class ExpressApp implements IApp {
           res,
           typeof req.params.id === "string" ? req.params.id : "",
           currentUser.userId,
-          session,
+          session
         );
-      }),
+      })
     );
 
-    // ── Authenticated home page ──────────────────────────────────────
-    // TODO: Replace this placeholder with your project's main page.
+    // Event routes
+
+    this.app.get(
+      "/events",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        await this.eventController.listEvents(req, res);
+      })
+    );
+
+    this.app.get(
+      "/my-rsvps",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const user = getAuthenticatedUser(sessionStore(req));
+        if (!user) {
+          res.redirect("/login");
+          return;
+        }
+
+        const browserSession = recordPageView(sessionStore(req));
+
+        await this.rsvpDashboardController.getMyRsvpsPage(
+          req,
+          res,
+          user.userId,
+          browserSession
+        );
+      })
+    );
+
+    this.app.get(
+      "/organizer/events",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const user = getAuthenticatedUser(sessionStore(req));
+        if (!user) {
+          res.redirect("/login");
+          return;
+        }
+
+        const browserSession = recordPageView(sessionStore(req));
+
+        await this.organizerDashboardController.getOrganizerDashboardPage(
+          req,
+          res,
+          user.userId,
+          browserSession
+        );
+      })
+    );
+
+    this.app.get(
+      "/events/:id/edit",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const eventId = typeof req.params.id === "string" ? req.params.id : "";
+
+        await this.eventController.showEditEvent(
+          res,
+          eventId,
+          sessionStore(req)
+        );
+      })
+    );
+
+    this.app.get(
+      "/events/:id",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const eventId = typeof req.params.id === "string" ? req.params.id : "";
+
+        await this.eventController.getEventDetail(
+          res,
+          eventId,
+          sessionStore(req)
+        );
+      })
+    );
+
+    this.app.post(
+      "/events/:id",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const eventId = typeof req.params.id === "string" ? req.params.id : "";
+
+        await this.eventController.updateEventFromForm(
+          res,
+          eventId,
+          {
+            title: typeof req.body.title === "string" ? req.body.title : "",
+            description:
+              typeof req.body.description === "string" ? req.body.description : "",
+            location: typeof req.body.location === "string" ? req.body.location : "",
+            category: typeof req.body.category === "string" ? req.body.category : "",
+            startTime: new Date(req.body.startTime),
+            endTime: new Date(req.body.endTime),
+            capacity: Number(req.body.capacity),
+          },
+          sessionStore(req)
+        );
+      })
+    );
+
+    this.app.post(
+      "/events/:id/publish",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        const eventId = typeof req.params.id === "string" ? req.params.id : "";
+        const htmx = req.get("HX-Request") === "true";
+        await this.eventController.publishEventFromForm(res, eventId, sessionStore(req), htmx);
+      })
+    );
+
+    this.app.post(
+      "/events/:id/cancel",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        const eventId = typeof req.params.id === "string" ? req.params.id : "";
+        const htmx = req.get("HX-Request") === "true";
+        await this.eventController.cancelEventFromForm(res, eventId, sessionStore(req), htmx);
+      })
+    );
+
+    this.app.post(
+      "/events/:id/rsvp",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const eventId = typeof req.params.id === "string" ? req.params.id : "";
+
+        await this.eventController.toggleRSVP(
+          res,
+          eventId,
+          sessionStore(req)
+        );
+      })
+    );
+
+    this.app.get(
+      "/events/:id/attendees",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        const eventId = typeof req.params.id === "string" ? req.params.id : "";
+        await this.attendeeController.showAttendeeList(res, eventId, sessionStore(req));
+      })
+    );
+
+    // Authenticated home page
 
     this.app.get(
       "/home",
@@ -250,19 +425,26 @@ class ExpressApp implements IApp {
         const browserSession = recordPageView(sessionStore(req));
         this.logger.info(`GET /home for ${browserSession.browserLabel}`);
         res.render("home", { session: browserSession, pageError: null });
-      }),
+      })
     );
 
-    // ── Error handler ────────────────────────────────────────────────
+    // Error handler
 
-    this.app.use((err: unknown, _req: Request, res: Response, _next: (value?: unknown) => void) => {
-      const message = err instanceof Error ? err.message : "Unexpected server error.";
-      this.logger.error(message);
-      res.status(500).render("partials/error", {
-        message: "Unexpected server error.",
-        layout: false,
-      });
-    });
+    this.app.use(
+      (
+        err: unknown,
+        _req: Request,
+        res: Response,
+        _next: (value?: unknown) => void
+      ) => {
+        const message = err instanceof Error ? err.message : "Unexpected server error.";
+        this.logger.error(message);
+        res.status(500).render("partials/error", {
+          message: "Unexpected server error.",
+          layout: false,
+        });
+      }
+    );
   }
 
   getExpressApp(): express.Express {
@@ -272,7 +454,18 @@ class ExpressApp implements IApp {
 
 export function CreateApp(
   authController: IAuthController,
+  eventController: IEventController,
+  rsvpDashboardController: RSVPDashboardController,
+  organizerDashboardController: OrganizerDashboardController,
+  attendeeController: IAttendeeController,
   logger: ILoggingService,
 ): IApp {
-  return new ExpressApp(authController, logger);
+  return new ExpressApp(
+    authController,
+    eventController,
+    rsvpDashboardController,
+    organizerDashboardController,
+    attendeeController,
+    logger
+  );
 }
