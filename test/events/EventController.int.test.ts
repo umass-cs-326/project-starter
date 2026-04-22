@@ -465,3 +465,245 @@ describe("Published event list HTTP flow", () => {
     expect(listCalls[0].isHtmx).toBe(true);
   });
 });
+
+// ── Helpers for event edit form tests ────────────────────────────────────────
+
+function buildEditableEvent(overrides: Partial<Event> = {}): Event {
+  return {
+    id: "event-to-edit",
+    title: "Launch Party",
+    description: "Celebrate the release.",
+    location: "Campus Center",
+    category: "social",
+    status: "draft",
+    organizerId: "staff-user",
+    startDatetime: new Date("2026-07-01T18:00:00.000Z"),
+    endDatetime: new Date("2026-07-01T20:00:00.000Z"),
+    createdAt: new Date("2026-04-14T12:00:00.000Z"),
+    updatedAt: new Date("2026-04-14T12:00:00.000Z"),
+    ...overrides,
+  };
+}
+
+function createEditTestApp(seedEvent: Event) {
+  const fakeUser = (role: UserRole): IAuthenticatedUser => ({
+    id: `${role}-user`,
+    email: `${role}@app.test`,
+    displayName: `${role} user`,
+    role,
+  });
+
+  const authController: IAuthController = {
+    async showLogin(res, session) {
+      res.render("auth/login", { pageError: null, session });
+    },
+    async showAdminUsers(res, session) {
+      res.render("auth/users", { pageError: null, session, users: [] });
+    },
+    async loginFromForm(res, email, _password, store: AppSessionStore) {
+      let role: UserRole;
+      if (email === "admin@app.test") {
+        role = "admin";
+      } else if (email === "staff@app.test") {
+        role = "staff";
+      } else {
+        role = "user";
+      }
+      signInAuthenticatedUser(store, fakeUser(role));
+      res.redirect("/");
+    },
+    async logoutFromForm(res) {
+      res.redirect("/login");
+    },
+    async createUserFromForm(res) {
+      res.redirect("/admin/users");
+    },
+    async deleteUserFromForm(res) {
+      res.redirect("/admin/users");
+    },
+  };
+
+  const repository = CreateInMemoryEventRepository();
+  void repository.save(seedEvent);
+
+  const logger = createNoopLogger();
+  const eventController = CreateEventController(CreateEventService(repository), logger);
+  return CreateApp(authController, eventController, null, logger).getExpressApp();
+}
+
+describe("Event edit form access control", () => {
+  it("redirects unauthenticated requests to the edit form to login", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+
+    const response = await request(app).get("/events/event-to-edit/edit");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/login");
+  });
+
+  it("returns 403 when a member attempts to access the edit form", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "user@app.test", password: "password123" });
+
+    const response = await agent.get("/events/event-to-edit/edit");
+
+    expect(response.status).toBe(403);
+    expect(response.text).toContain("Only organizers and admins can edit events.");
+  });
+
+  it("renders the edit form with pre-populated values for the event owner", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent.get("/events/event-to-edit/edit");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain("Edit Event");
+    expect(response.text).toContain('value="Launch Party"');
+    expect(response.text).toContain('value="Campus Center"');
+    expect(response.text).toContain('action="/events/event-to-edit/edit"');
+    expect(response.text).toContain('hx-post="/events/event-to-edit/edit"');
+  });
+});
+
+describe("Event edit form submit HTTP flow", () => {
+  it("redirects to the event detail page after a valid non-HTMX submission", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .send({
+        title: "Updated Title",
+        description: "Updated description.",
+        location: "New Location",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/events/event-to-edit");
+  });
+
+  it("re-renders the form with an error and preserves input on invalid non-HTMX submission", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .send({
+        title: "",
+        description: "Updated description.",
+        location: "New Location",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Title is required.");
+    expect(response.text).toContain('value="New Location"');
+  });
+
+  it("returns 403 when a non-owner organizer submits the edit form", async () => {
+    const app = createEditTestApp(buildEditableEvent({ organizerId: "other-staff-user" }));
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .send({
+        title: "Hijacked Title",
+        description: "Bad actor.",
+        location: "Somewhere",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.text).toContain("Acting user is not permitted to view this draft event.");
+  });
+
+  it("returns a form partial without layout on an HTMX invalid submission", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .set("HX-Request", "true")
+      .send({
+        title: "",
+        description: "Updated description.",
+        location: "New Location",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Title is required.");
+    expect(response.text).toContain('value="New Location"');
+    expect(response.text).not.toContain("<!doctype html>");
+  });
+
+  it("sends HX-Redirect to the event detail page on a successful HTMX submission", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .set("HX-Request", "true")
+      .send({
+        title: "Updated Title",
+        description: "Updated description.",
+        location: "New Location",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["hx-redirect"]).toBe("/events/event-to-edit");
+  });
+});

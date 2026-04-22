@@ -6,12 +6,21 @@
   </p>
 </section>
 
+<div id="edit-form-section">
+
 <% if (pageError) { %>
   <%- include("../partials/error", { message: pageError }) %>
 <% } %>
 
 <section class="max-w-3xl p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
-  <form method="post" action="/events/<%= encodeURIComponent(event.id) %>/edit" class="grid gap-2.5">
+  <form
+    method="post"
+    action="/events/<%= encodeURIComponent(event.id) %>/edit"
+    hx-post="/events/<%= encodeURIComponent(event.id) %>/edit"
+    hx-target="#edit-form-section"
+    hx-swap="outerHTML"
+    class="grid gap-2.5"
+  >
     <label for="title" class="text-sm font-medium">Title</label>
     <input
       id="title"
@@ -87,3 +96,5 @@
     </div>
   </form>
 </section>
+
+</div>
