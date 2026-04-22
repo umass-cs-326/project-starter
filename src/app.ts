@@ -17,6 +17,8 @@ import {
   touchAppSession,
 } from "./session/AppSession";
 import { ILoggingService } from "./service/LoggingService";
+import { IEventController } from "./events/EventController";
+import { IRSVPController } from "./rsvp/RSVPController";
 
 type AsyncRequestHandler = RequestHandler;
 
@@ -35,6 +37,8 @@ class ExpressApp implements IApp {
 
   constructor(
     private readonly authController: IAuthController,
+    private readonly eventController: IEventController,
+    private readonly rsvpController: IRSVPController,
     private readonly logger: ILoggingService,
   ) {
     this.app = express();
@@ -253,6 +257,301 @@ class ExpressApp implements IApp {
       }),
     );
 
+    this.app.get(
+      "/dashboard",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) {
+          res.redirect('/login');
+          return;
+        }
+
+        const browserSession = recordPageView(sessionStore(req));
+        await this.eventController.showOrganizerDashboard(
+          res,
+          currentUser.userId,
+          currentUser.role,
+          browserSession,
+        );
+      }),
+    );
+
+
+    this.app.get(
+      "/events/search",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+ 
+        const browserSession = recordPageView(sessionStore(req));
+        const query = typeof req.query.q === "string" ? req.query.q : "";
+ 
+        await this.eventController.showSearchPage(
+          res,
+          browserSession,
+          query,
+          this.isHtmxRequest(req),
+        );
+      }),
+    );
+
+    this.app.get(
+      "/events/archive",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+ 
+        const browserSession = recordPageView(sessionStore(req));
+        const category = typeof req.query.category === "string" ? req.query.category : "";
+ 
+        await this.eventController.showArchivePage(
+          res,
+          browserSession,
+          category,
+          this.isHtmxRequest(req),
+        );
+      }),
+    );
+
+    this.app.get(
+      "/events/new",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+        const browserSession = recordPageView(sessionStore(req));
+        await this.eventController.showCreateEventPage(res, browserSession);
+      }),
+    );
+
+    this.app.get(
+      "/events/:id",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        const browserSession = recordPageView(sessionStore(req));
+        await this.eventController.showEventDetailPage(
+          res,
+          typeof req.params.id === "string" ? req.params.id : "",
+          currentUser?.userId,
+          browserSession,
+        );
+      }),
+    );    
+    
+
+        // ── Event editing routes ─────────────────────────────────────────
+
+    this.app.get(
+      "/events/:id/edit",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) {
+          res.status(401).render("partials/error", {
+            message: AuthenticationRequired("Please log in to continue.").message,
+            layout: false,
+          });
+          return;
+        }
+
+        const browserSession = recordPageView(sessionStore(req));
+        await this.eventController.showEditEventPage(
+          res,
+          typeof req.params.id === "string" ? req.params.id : "",
+          currentUser.userId,
+          currentUser.role,
+          browserSession,
+        );
+      }),
+    );
+
+    this.app.post(
+      "/events/:id/edit",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) {
+          res.status(401).render("partials/error", {
+            message: AuthenticationRequired("Please log in to continue.").message,
+            layout: false,
+          });
+          return;
+        }
+
+        const rawCapacity =
+          typeof req.body.capacity === "string" ? req.body.capacity.trim() : "";
+        const parsedCapacity =
+          rawCapacity === "" ? undefined : Number.parseInt(rawCapacity, 10);
+
+        await this.eventController.updateEventFromForm(
+          res,
+          typeof req.params.id === "string" ? req.params.id : "",
+          currentUser.userId,
+          currentUser.role,
+          this.isHtmxRequest(req),
+          {
+            title: typeof req.body.title === "string" ? req.body.title : "",
+            description:
+              typeof req.body.description === "string"
+                ? req.body.description
+                : "",
+            location:
+              typeof req.body.location === "string" ? req.body.location : "",
+            category:
+              typeof req.body.category === "string" ? req.body.category : "",
+            capacity: Number.isNaN(parsedCapacity)
+              ? undefined
+              : parsedCapacity,
+            startDateTime:
+              typeof req.body.startDateTime === "string"
+                ? req.body.startDateTime
+                : "",
+            endDateTime:
+              typeof req.body.endDateTime === "string"
+                ? req.body.endDateTime
+                : "",
+          },
+        );
+      }),
+    );
+
+    this.app.post(
+      "/events/:id/publish",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) {
+          res.status(401).render("partials/error", {
+            message: AuthenticationRequired("Please log in to continue.").message,
+            layout: false,
+          });
+          return;
+        }
+
+        await this.eventController.publishEventFromForm(
+          res,
+          typeof req.params.id === "string" ? req.params.id : "",
+          currentUser.userId,
+          this.isHtmxRequest(req),
+        );
+      }),
+    );
+
+  this.app.post(
+      "/events/:id/cancel",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) {
+          res.status(401).render("partials/error", {
+            message: AuthenticationRequired("Please log in to continue.").message,
+            layout: false,
+          });
+          return;
+        }
+
+        await this.eventController.cancelEventFromForm(
+          res,
+          typeof req.params.id === "string" ? req.params.id : "",
+          currentUser.userId,
+          currentUser.role,
+          this.isHtmxRequest(req),
+        );
+      }),
+    );
+
+    this.app.post(
+      "/events/:eventId/rsvp",
+      asyncHandler(async (req, res) => {
+        if (!this.requireRole(req, res, ["user"], "Only members can RSVP to events.")) {
+          return;
+        }
+        await this.rsvpController.toggleRSVP(req, res, sessionStore(req));
+      }),
+    );
+
+    this.app.get(
+      "/my-rsvps",
+      asyncHandler(async (req, res) => {
+        if (!this.requireRole(req, res, ["user"], "Only members can view their RSVPs.")) {
+          return;
+        }
+        await this.rsvpController.getMyRSVPs(req, res, sessionStore(req));
+      }),
+    );
+
+    this.app.post(
+      "/events",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const currentUser = getAuthenticatedUser(sessionStore(req));
+        if (!currentUser) {
+          res.status(401).render("partials/error", {
+            message: AuthenticationRequired("Please log in to continue.").message,
+            layout: false,
+          });
+          return;
+        }
+
+        const rawCapacity =
+          typeof req.body.capacity === "string" ? req.body.capacity.trim() : "";
+        const parsedCapacity =
+          rawCapacity === "" ? undefined : Number.parseInt(rawCapacity, 10);
+
+        const browserSession = 
+          touchAppSession(sessionStore(req));
+
+        await this.eventController.createEventFromForm(
+          res,
+          browserSession,
+          currentUser.userId,
+          {
+            title: typeof req.body.title === "string" ? req.body.title : "",
+            description: typeof req.body.description === "string" ? req.body.description : "",
+            location: typeof req.body.location === "string" ? req.body.location : "",
+            category: typeof req.body.category === "string" ? req.body.category : "",
+            capacity: Number.isNaN(parsedCapacity) ? undefined : parsedCapacity,
+            startDateTime: typeof req.body.startDateTime === "string" ? req.body.startDateTime : "",
+            endDateTime: typeof req.body.endDateTime === "string" ? req.body.endDateTime : "",
+          },
+          this.isHtmxRequest(req), //
+        );
+      }),
+    );
+
+    this.app.get(
+      "/events",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const browserSession = recordPageView(sessionStore(req));
+        await this.eventController.showEventList(res,browserSession, {
+            category: typeof req.query.category === "string" ? req.query.category : undefined,
+            timeframe: typeof req.query.timeframe === "string" ? req.query.timeframe : undefined,
+          },
+          this.isHtmxRequest(req),
+        );
+      }),
+    );
+    
     // ── Error handler ────────────────────────────────────────────────
 
     this.app.use((err: unknown, _req: Request, res: Response, _next: (value?: unknown) => void) => {
@@ -263,6 +562,9 @@ class ExpressApp implements IApp {
         layout: false,
       });
     });
+    
+
+
   }
 
   getExpressApp(): express.Express {
@@ -272,7 +574,9 @@ class ExpressApp implements IApp {
 
 export function CreateApp(
   authController: IAuthController,
+  eventController: IEventController,
+  rsvpController: IRSVPController,
   logger: ILoggingService,
 ): IApp {
-  return new ExpressApp(authController, logger);
+  return new ExpressApp(authController, eventController,rsvpController, logger);
 }
