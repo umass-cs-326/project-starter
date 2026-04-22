@@ -37,6 +37,11 @@ const createError =
     message,
   } as Extract<AppError, { name: TName }>);
 
+  /**
+ * Narrows an AppError to the EventNotFoundError variant.
+ * For handling 404 cases in controller or middleware layers.
+ */
+
   export function isEventNotFoundError(
   error: AppError,
 ): error is { name: "EventNotFoundError"; message: string } {
