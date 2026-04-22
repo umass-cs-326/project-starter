@@ -929,4 +929,77 @@ describe("EventService", () => {
     const stored = await repository.findById("event-1");
     expect(stored?.title).toBe("Launch Party");
   });
+
+  it("allows an admin to edit an event they do not own", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "draft", organizerId: "owner-id" }),
+    );
+
+    const result = await service.editEvent(
+      "event-1",
+      {
+        title: "Admin Override",
+        description: "Updated by admin.",
+        location: "Admin Hall",
+        category: "academic",
+        startDatetime: "2026-06-01T14:00",
+        endDatetime: "2026-06-01T16:00",
+      },
+      { userId: "admin-user", role: "admin" },
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.title).toBe("Admin Override");
+      expect(result.value.organizerId).toBe("owner-id");
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.title).toBe("Admin Override");
+  });
+
+  it("allows an organizer to edit a published event that has not yet ended", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "event-1",
+        status: "published",
+        organizerId: "owner-id",
+        startDatetime: new Date("2026-06-01T18:00:00.000Z"),
+        endDatetime: new Date("2026-06-01T20:00:00.000Z"),
+      }),
+    );
+
+    jest.useFakeTimers();
+
+    try {
+      jest.setSystemTime(new Date("2026-05-01T10:00:00.000Z"));
+
+      const result = await service.editEvent(
+        "event-1",
+        {
+          title: "Updated Published Title",
+          description: "Updated description.",
+          location: "New Venue",
+          category: "social",
+          startDatetime: "2026-06-01T18:00",
+          endDatetime: "2026-06-01T20:00",
+        },
+        { userId: "owner-id", role: "organizer" },
+      );
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.title).toBe("Updated Published Title");
+        expect(result.value.status).toBe("published");
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
