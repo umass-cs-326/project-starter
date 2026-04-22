@@ -148,10 +148,10 @@ Named Errors (`ok: false` error):
 
 Method Signature:
 ```typescript
-updateEvent(eventId: string, input: UpdateEventInput, actor: ActingUser): Result<Event, EventEditError>
+editEvent(eventId: string, input: EditEventInput, actor: ActingUser): Result<Event, EventError | EventLifecycleError>
 ```
 
-Return Type: `Result<Event, EventEditError>`
+Return Type: `Result<Event, EventError | EventLifecycleError>`
 
 Description:
 Updates an existing event when the acting user is authorized and the event is editable.
@@ -190,9 +190,9 @@ Success Result (`ok: true` value):
 
 Named Errors (`ok: false` error):
 * `EventNotFoundError`: Event ID does not exist.
-* `UnauthorizedEventEditError`: Acting user is not permitted to edit this event.
-* `InvalidEventStateError`: Event is cancelled and cannot be edited.
-* `InvalidEventStateError`: Event is past and cannot be edited.
+* `UnauthorizedEventLifecycleError`: Acting user is not permitted to edit this event.
+* `InvalidEventStateTransitionError`: Cancelled events cannot be edited.
+* `InvalidEventStateTransitionError`: Past events cannot be edited.
 * `ValidationError`: Title is required.
 * `ValidationError`: Description is required.
 * `ValidationError`: Location is required.
