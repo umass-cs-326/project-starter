@@ -47,4 +47,16 @@ describe("EventService.getEventDetailById — missing events", () => {
       expect(result.value.message).toBe("Event ID does not exist.");
     }
   });
+
+    it("returns EventNotFoundError for a whitespace-padded id that resolves to nothing", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    const result = await service.getEventDetailById("  ghost  ", MEMBER);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("EventNotFoundError");
+    }
+  });
 });
