@@ -21,6 +21,11 @@ export type EventLifecycleError = Extract<
   | { name: "InvalidEventStateTransitionError" }
 >;
 
+export type EventDetailError =
+  | { name: "EventNotFoundError"; message: string }
+  | { name: "UnauthorizedEventLifecycleError"; message: string }
+  | { name: "DatabaseError"; message: string };
+
 /**
  * A private helper to generate factory functions.
  * This ensures every error object follows the AppError shape.
