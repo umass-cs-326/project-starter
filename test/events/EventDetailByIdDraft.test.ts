@@ -39,3 +39,22 @@ function buildEvent(overrides: Partial<Event> = {}): Event {
 const OWNER: ActingUser = { userId: "organizer-1", role: "organizer" };
 const OTHER_ORGANIZER: ActingUser = { userId: "organizer-2", role: "organizer" };
 const ADMIN: ActingUser = { userId: "user-admin", role: "admin" };
+
+describe("EventService.getEventDetailById — draft visibility", () => {
+  it("allows the owning organizer to view their own draft event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "draft", organizerId: OWNER.userId }),
+    );
+
+    const result = await service.getEventDetailById("event-1", OWNER);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.event.status).toBe("draft");
+      expect(result.value.event.organizerId).toBe(OWNER.userId);
+    }
+  });
+});
