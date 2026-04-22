@@ -185,6 +185,10 @@ class EventController implements IEventController {
       );
 
       if (isHtmxRequest) {
+        if (isDashboardSource) {
+          await this.renderDashboardPartial(res, actor, session, result.value.message);
+          return;
+        }
         await this.renderLifecyclePanel(
           res,
           actor,
@@ -243,6 +247,7 @@ class EventController implements IEventController {
     res: Response,
     actor: ActingUser,
     session: IAppBrowserSession,
+    dashboardError: string | null = null,
   ): Promise<void> {
     const eventsData = await this.service.getDashboardData(actor);
     if (eventsData.ok === false) {
@@ -258,6 +263,7 @@ class EventController implements IEventController {
       session,
       dashboardData: eventsData.value,
       isAdmin: actor.role === "admin",
+      dashboardError,
     });
   }
 
@@ -475,6 +481,19 @@ class EventController implements IEventController {
     }
 
     const event = result.value;
+
+    const isPast =
+      event.status === "past" ||
+      (event.status !== "cancelled" && event.endDatetime.getTime() <= Date.now());
+
+    if (event.status === "cancelled" || isPast) {
+      const message =
+        event.status === "cancelled"
+          ? "Cancelled events cannot be edited."
+          : "Past events cannot be edited.";
+      res.status(400).render("partials/error", { message, layout: false });
+      return;
+    }
 
     const resolvedFormValues: EventFormValues = formValues ?? {
       title: event.title,
