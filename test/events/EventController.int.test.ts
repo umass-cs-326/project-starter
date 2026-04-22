@@ -731,4 +731,38 @@ describe("Event edit form submit HTTP flow", () => {
     expect(response.status).toBe(400);
     expect(response.text).toContain("Cancelled events cannot be edited.");
   });
+
+  it("returns 400 and an error message when accessing the edit form for a cancelled event", async () => {
+    const app = createEditTestApp(buildEditableEvent({ status: "cancelled" }));
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent.get("/events/event-to-edit/edit");
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Cancelled events cannot be edited.");
+  });
+
+  it("returns 400 and an error message when accessing the edit form for a past event", async () => {
+    const pastEvent = buildEditableEvent({
+      status: "draft",
+      endDatetime: new Date("2020-01-01T00:00:00.000Z"),
+    });
+    const app = createEditTestApp(pastEvent);
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent.get("/events/event-to-edit/edit");
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Past events cannot be edited.");
+  });
 });
