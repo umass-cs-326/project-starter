@@ -532,6 +532,14 @@ class EventController implements IEventController {
     }
 
     this.logger.info(`Edited event ${result.value.id} by ${actor.userId}`);
+
+    const isHtmxRequest = res.req?.get("HX-Request") === "true";
+    if (isHtmxRequest) {
+      res.set("HX-Redirect", `/events/${encodeURIComponent(result.value.id)}`);
+      res.status(200).end();
+      return;
+    }
+
     res.redirect(`/events/${encodeURIComponent(result.value.id)}`);
   }
 
