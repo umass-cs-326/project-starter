@@ -34,4 +34,17 @@ describe("EventService.getEventDetailById — missing events", () => {
       expect(result.value.name).toBe("EventNotFoundError");
     }
   });
+
+    it("returns EventNotFoundError with the correct message for a missing id", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    const result = await service.getEventDetailById("missing-event-id", ADMIN);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("EventNotFoundError");
+      expect(result.value.message).toBe("Event ID does not exist.");
+    }
+  });
 });
