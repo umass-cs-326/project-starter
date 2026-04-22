@@ -1,22 +1,20 @@
-import { CreateEventService } from "../../src/events/EventService";
-import { CreateInMemoryEventRepository } from "../../src/repository/EventRepository";
-import { CreateInMemoryUserRepository } from "../../src/auth/InMemoryUserRepository";
 import type { Event } from "../../src/types/event";
+import type { IUserRepository } from "../../src/auth/UserRepository";
+import { Ok } from "../../src/lib/result";
+import { CreateInMemoryEventRepository } from "../../src/repository/EventRepository";
+import { CreateEventService } from "../../src/events/EventService";
 import type { ActingUser } from "../../src/events/EventService";
 
-function buildEvent(overrides: Partial<Event> = {}): Event {
+function buildMockUserRepo(users: Array<{ id: string; displayName: string }> = []): IUserRepository {
   return {
-    id: "event-1",
-    title: "Annual Conference",
-    description: "A yearly gathering.",
-    location: "Main Hall",
-    category: "career",
-    status: "published",
-    organizerId: "user-staff",
-    startDatetime: new Date("2027-03-01T10:00:00.000Z"),
-    endDatetime: new Date("2027-03-01T18:00:00.000Z"),
-    createdAt: new Date("2026-01-01T00:00:00.000Z"),
-    updatedAt: new Date("2026-01-01T00:00:00.000Z"),
-    ...overrides,
+    findById: async (id) => {
+      const match = users.find((u) => u.id === id);
+      if (!match) return Ok(null);
+      return Ok({ id: match.id, displayName: match.displayName, email: "", role: "staff", passwordHash: "" });
+    },
+    findByEmail: async () => Ok(null),
+    listUsers: async () => Ok([]),
+    createUser: async (u) => Ok(u),
+    deleteUser: async () => Ok(true),
   };
 }
