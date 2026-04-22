@@ -575,3 +575,135 @@ describe("Event edit form access control", () => {
     expect(response.text).toContain('hx-post="/events/event-to-edit/edit"');
   });
 });
+
+describe("Event edit form submit HTTP flow", () => {
+  it("redirects to the event detail page after a valid non-HTMX submission", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .send({
+        title: "Updated Title",
+        description: "Updated description.",
+        location: "New Location",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/events/event-to-edit");
+  });
+
+  it("re-renders the form with an error and preserves input on invalid non-HTMX submission", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .send({
+        title: "",
+        description: "Updated description.",
+        location: "New Location",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Title is required.");
+    expect(response.text).toContain('value="New Location"');
+  });
+
+  it("returns 403 when a non-owner organizer submits the edit form", async () => {
+    const app = createEditTestApp(buildEditableEvent({ organizerId: "other-staff-user" }));
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .send({
+        title: "Hijacked Title",
+        description: "Bad actor.",
+        location: "Somewhere",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.text).toContain("Acting user is not permitted to view this draft event.");
+  });
+
+  it("returns a form partial without layout on an HTMX invalid submission", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .set("HX-Request", "true")
+      .send({
+        title: "",
+        description: "Updated description.",
+        location: "New Location",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("Title is required.");
+    expect(response.text).toContain('value="New Location"');
+    expect(response.text).not.toContain("<!doctype html>");
+  });
+
+  it("sends HX-Redirect to the event detail page on a successful HTMX submission", async () => {
+    const app = createEditTestApp(buildEditableEvent());
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/event-to-edit/edit")
+      .type("form")
+      .set("HX-Request", "true")
+      .send({
+        title: "Updated Title",
+        description: "Updated description.",
+        location: "New Location",
+        category: "social",
+        startDatetime: "2026-07-01T18:00",
+        endDatetime: "2026-07-01T20:00",
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.headers["hx-redirect"]).toBe("/events/event-to-edit");
+  });
+});
