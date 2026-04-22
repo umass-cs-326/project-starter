@@ -493,11 +493,14 @@ class EventController implements IEventController {
       endDatetime: event.endDatetime.toISOString().slice(0, 16),
     };
 
+    const isHtmxRequest = res.req?.get("HX-Request") === "true";
+
     res.render("events/edit", {
       session,
       event,
       formValues: resolvedFormValues,
       pageError,
+      ...(isHtmxRequest ? { layout: false } : {}),
     });
   }
 
