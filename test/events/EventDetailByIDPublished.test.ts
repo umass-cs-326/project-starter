@@ -35,3 +35,25 @@ function buildEvent(overrides: Partial<Event> = {}): Event {
     ...overrides,
   };
 }
+
+
+const MEMBER: ActingUser = { userId: "member-1", role: "member" };
+
+describe("EventService.getEventDetailById — published events", () => {
+     it("returns an ok result with the correct event for a published event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(buildEvent({ id: "event-1", status: "published" }));
+
+    const result = await service.getEventDetailById("event-1", MEMBER);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.event.id).toBe("event-1");
+      expect(result.value.event.status).toBe("published");
+      expect(result.value.event.title).toBe("Annual Conference");
+    }
+  });
+    
+});
