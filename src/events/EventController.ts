@@ -461,14 +461,6 @@ class EventController implements IEventController {
       return;
     }
 
-    if (actor.role === "member") {
-      res.status(403).render("partials/error", {
-        message: "Members cannot edit events.",
-        layout: false,
-      });
-      return;
-    }
-
     const result = await this.service.getEventById(eventId, actor);
 
     if (result.ok === false) {
