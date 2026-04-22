@@ -18,3 +18,20 @@ function buildMockUserRepo(users: Array<{ id: string; displayName: string }> = [
     deleteUser: async () => Ok(true),
   };
 }
+
+const ADMIN: ActingUser = { userId: "user-admin", role: "admin" };
+const MEMBER: ActingUser = { userId: "member-1", role: "member" };
+
+describe("EventService.getEventDetailById — missing events", () => {
+    it("returns EventNotFoundError when the event id does not exist", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    const result = await service.getEventDetailById("does-not-exist", ADMIN);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("EventNotFoundError");
+    }
+  });
+});
