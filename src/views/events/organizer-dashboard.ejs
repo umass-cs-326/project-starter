@@ -1,0 +1,17 @@
+<h1>Organizer Dashboard</h1>
+
+<div class="mb-4">
+  <button
+    class="px-3 py-2 rounded bg-slate-200 hover:bg-slate-300"
+    hx-get="/organizer/events"
+    hx-target="#organizer-dashboard-sections"
+    hx-select="#organizer-dashboard-sections"
+    hx-swap="outerHTML"
+  >
+    Refresh
+  </button>
+</div>
+
+<div id="organizer-dashboard-sections">
+  <%- include("partials/dashboard-sections", { dashboard }) %>
+</div>

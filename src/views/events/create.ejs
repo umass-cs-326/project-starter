@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Create Event</title>
+   <script>
+  document.addEventListener("htmx:beforeSwap", function (e) {
+    if (e.detail.xhr.status === 400 || e.detail.xhr.status === 403) {
+      e.detail.shouldSwap = true;
+      e.detail.isError = false;
+    }
+  });
+</script>
+  </head>
+
+  <body>
+    <h1>Create Event</h1>
+
+    <div id="form-error">
+      <% if (pageError) { %>
+        <p style="color: red;"><%= pageError %></p>
+      <% } %>
+    </div>
+
+    <form
+      method="POST"
+      action="/events"
+      hx-post="/events"
+      hx-target="#form-error"
+      hx-swap="innerHTML"
+    >
+      <div>
+        <label>Title</label>
+        <input type="text" name="title" required />
+      </div>
+
+      <div>
+        <label>Description</label>
+        <textarea name="description" required></textarea>
+      </div>
+
+      <div>
+        <label>Location</label>
+        <input type="text" name="location" required />
+      </div>
+
+      <div>
+        <label>Category</label>
+        <input type="text" name="category" required />
+      </div>
+
+      <div>
+        <label>Start Time</label>
+        <input type="datetime-local" name="startTime" required />
+      </div>
+
+      <div>
+        <label>End Time</label>
+        <input type="datetime-local" name="endTime" required />
+      </div>
+
+      <div>
+        <label>Capacity</label>
+        <input type="number" name="capacity" min="1" required />
+      </div>
+
+      <button type="submit">Create Event</button>
+    </form>
+  </body>
+</html>
