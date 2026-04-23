@@ -77,4 +77,36 @@ describe("RsvpService.getMemberDashboard — grouping", () => {
       expect(result.value.name).toBe("UnauthorizedRsvpError");
     }
   });
+
+   it("places a waitlisted RSVP for a future published event in the upcoming section", async () => {
+    const rsvpRepo = CreateInMemoryRsvpRepository();
+    const eventRepo = CreateInMemoryEventRepository();
+    const service = CreateRsvpService(rsvpRepo, eventRepo);
+
+    await eventRepo.save(
+      buildEvent({
+        id: "evt-future",
+        status: "published",
+        startDatetime: new Date("2027-06-15T09:00:00.000Z"),
+        endDatetime: new Date("2027-06-15T11:00:00.000Z"),
+      }),
+    );
+    await rsvpRepo.save(
+      buildRsvp({
+        id: "rsvp-waitlist",
+        userId: MEMBER.userId,
+        eventId: "evt-future",
+        status: "waitlisted",
+      }),
+    );
+
+    const result = await service.getMemberDashboard(MEMBER.userId, MEMBER);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.upcoming).toHaveLength(1);
+      expect(result.value.upcoming[0].rsvp.status).toBe("waitlisted");
+      expect(result.value.past).toHaveLength(0);
+    }
+  });
 });
