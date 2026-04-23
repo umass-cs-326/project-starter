@@ -1058,4 +1058,48 @@ describe("EventService", () => {
     const stored = await repository.findById("event-1");
     expect(stored?.status).toBe("draft");
   });
+
+  it("rejects publishEvent when the actor has member role", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "draft", organizerId: "owner-id" }),
+    );
+
+    const result = await service.publishEvent("event-1", {
+      userId: "member-user",
+      role: "member",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.status).toBe("draft");
+  });
+
+  it("rejects cancelEvent when the actor has member role", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "published", organizerId: "owner-id" }),
+    );
+
+    const result = await service.cancelEvent("event-1", {
+      userId: "member-user",
+      role: "member",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.status).toBe("published");
+  });
 });
