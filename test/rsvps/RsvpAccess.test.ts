@@ -53,4 +53,18 @@ describe("RsvpService.getMemberDashboard — access restriction", () => {
       expect(result.value.message).toContain("Only members");
     }
   });
+
+    it("rejects an organizer actor with UnauthorizedRsvpError", async () => {
+    const rsvpRepo = CreateInMemoryRsvpRepository();
+    const eventRepo = CreateInMemoryEventRepository();
+    const service = CreateRsvpService(rsvpRepo, eventRepo);
+
+    const result = await service.getMemberDashboard(ORGANIZER.userId, ORGANIZER);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedRsvpError");
+      expect(result.value.message).toContain("Only members");
+    }
+  });
 });
