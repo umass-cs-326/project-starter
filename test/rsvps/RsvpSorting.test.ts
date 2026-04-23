@@ -76,4 +76,51 @@ describe("RsvpService.getMemberDashboard — sorting", () => {
       ]);
     }
   });
+
+  it("sorts three upcoming RSVPs by event startDatetime ascending", async () => {
+    const rsvpRepo = CreateInMemoryRsvpRepository();
+    const eventRepo = CreateInMemoryEventRepository();
+    const service = CreateRsvpService(rsvpRepo, eventRepo);
+
+    await eventRepo.save(
+      buildEvent({
+        id: "evt-c",
+        status: "published",
+        startDatetime: new Date("2027-12-01T10:00:00.000Z"),
+        endDatetime: new Date("2027-12-01T11:00:00.000Z"),
+      }),
+    );
+    await eventRepo.save(
+      buildEvent({
+        id: "evt-a",
+        status: "published",
+        startDatetime: new Date("2027-07-01T10:00:00.000Z"),
+        endDatetime: new Date("2027-07-01T11:00:00.000Z"),
+      }),
+    );
+    await eventRepo.save(
+      buildEvent({
+        id: "evt-b",
+        status: "published",
+        startDatetime: new Date("2027-09-01T10:00:00.000Z"),
+        endDatetime: new Date("2027-09-01T11:00:00.000Z"),
+      }),
+    );
+
+    await rsvpRepo.save(buildRsvp({ id: "rsvp-c", userId: MEMBER.userId, eventId: "evt-c" }));
+    await rsvpRepo.save(buildRsvp({ id: "rsvp-a", userId: MEMBER.userId, eventId: "evt-a" }));
+    await rsvpRepo.save(buildRsvp({ id: "rsvp-b", userId: MEMBER.userId, eventId: "evt-b" }));
+
+    const result = await service.getMemberDashboard(MEMBER.userId, MEMBER);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.upcoming.map((e) => e.rsvp.id)).toEqual([
+        "rsvp-a",
+        "rsvp-b",
+        "rsvp-c",
+      ]);
+    }
+  });
+
 });
