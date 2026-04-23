@@ -2,7 +2,7 @@
 
 All service methods follow the Result<T, E> pattern from `src/lib/result.ts`.
 Changes to any contract below require team discussion before implementation.
-Undiscussed changes that force a teammate to rewrite working code = 
+Undiscussed changes that force a teammate to rewrite working code =
 Integration Compromise (-10 pts).
 
 ---
@@ -18,35 +18,46 @@ Integration Compromise (-10 pts).
   description: string;
   location: string;
   category: string;
-  startDatetime: string;
-  endDatetime: string;
-  capacity?: number;
+  startDatetime: string;  // ISO datetime string e.g. "2030-06-01T10:00"
+  endDatetime: string;    // must be after startDatetime
+  capacity?: number;      // omit or leave blank for unlimited
   organizerId: string;
   organizerName: string;
 }
 ```
 
-**Success:**
+**Success:** `Ok(Event)` where Event is:
 ```ts
-Ok({
-  id: string;
+{
+  id: string;             // UUID generated at creation
   title: string;
   description: string;
   location: string;
   category: string;
-  status: "draft";
+  status: "draft";        // always draft on creation
   capacity?: number;
   startDatetime: string;
   endDatetime: string;
   organizerId: string;
   organizerName: string;
-  attendeeCount: number;   // always 0 on creation
-})
+  attendeeCount: number;  // always 0 on creation
+}
 ```
 
 **Errors:**
-- `{ name: "InvalidInput" }` — missing required fields, end time not 
-   after start time, capacity < 1
+
+| Error name | When it occurs | HTTP status |
+|---|---|---|
+| `{ name: "InvalidInput", message: "Title is required." }` | title is blank | 400 |
+| `{ name: "InvalidInput", message: "Location is required." }` | location is blank | 400 |
+| `{ name: "InvalidInput", message: "Category is required." }` | category is blank | 400 |
+| `{ name: "InvalidInput", message: "Start and end times are required." }` | either datetime missing | 400 |
+| `{ name: "InvalidInput", message: "End time must be after start time." }` | endDatetime ≤ startDatetime | 400 |
+| `{ name: "InvalidInput", message: "Capacity must be at least 1." }` | capacity < 1 | 400 |
+
+**Access control** (enforced in controller, not service):
+- `role: "user"` → 403 before service is called
+- `role: "staff"` or `"admin"` → allowed
 
 ---
 
@@ -57,7 +68,8 @@ Ok({
 **Parameters:** `id: string`
 
 **Returns:** `Promise<Result<Event | null, string>>`
-— the event object or null if not found.
+- Returns `Ok(event)` if found
+- Returns `Ok(null)` if not found — never returns `Err` for missing events
 
 ---
 
@@ -66,7 +78,7 @@ Ok({
 **Owner:** Taha Kiani (Feature 1)
 
 **Returns:** `Promise<Result<Event[], string>>`
-— all events currently in memory.
+- Returns `Ok([])` for empty store — never throws
 
 ---
 
@@ -78,26 +90,33 @@ Ok({
 ```ts
 eventId: string,
 requestingUserId: string,
-requestingUserRole: string,
-getUserDisplayName: (userId: string) => string
+requestingUserRole: string,            // "admin" | "staff" | "user"
+getUserDisplayName: (userId: string) => string  // injected by controller
 ```
 
-**Success:**
+**Success:** `Ok(AttendeeListResult)` where:
 ```ts
-Ok({
+{
   eventId: string;
   eventTitle: string;
-  going: EnrichedRSVP[];
-  waitlisted: EnrichedRSVP[];
-  cancelled: EnrichedRSVP[];
-})
+  going: EnrichedRSVP[];       // sorted by createdAt ascending
+  waitlisted: EnrichedRSVP[];  // sorted by createdAt ascending
+  cancelled: EnrichedRSVP[];   // sorted by createdAt ascending
+}
+// EnrichedRSVP = IRSVPRecord & { displayName: string }
 ```
-where `EnrichedRSVP = IRSVPRecord & { displayName: string }`
 
 **Errors:**
-- `{ name: "EventNotFound" }` — event does not exist
-- `{ name: "Forbidden" }` — requesting user is not the organizer 
-   and not an admin
+
+| Error name | When it occurs | HTTP status |
+|---|---|---|
+| `{ name: "EventNotFound", message: "Event not found." }` | no event with that id | 404 |
+| `{ name: "Forbidden", message: "Only the event organizer or an admin can view the attendee list." }` | user is not organizer and not admin | 403 |
+
+**Access control logic:**
+- `role: "admin"` → always allowed
+- `role: "staff"` or `"user"` where `userId === event.organizerId` → allowed
+- all others → `Forbidden` error
 
 ---
 
@@ -109,17 +128,19 @@ where `EnrichedRSVP = IRSVPRecord & { displayName: string }`
 **Parameters:** `eventId: string`
 
 **Returns:** `Promise<Result<IRSVPRecord[], RSVPError>>`
+- Returns `Ok([])` for events with no RSVPs — never returns Err for empty
 
 where `IRSVPRecord` is:
 ```ts
 {
-  id: string;
+  id: string;       // UUID — required by Feature 12
   eventId: string;
   userId: string;
   status: "going" | "waitlisted" | "cancelled";
-  createdAt: Date;
+  createdAt: Date;  // required by Feature 12 for sort order
 }
 ```
 
-> ⚠️ `id` and `createdAt` are required by Feature 12 for sorting
-> and display. Do not remove them without notifying Feature 12 owner.
+> ⚠️ `id` and `createdAt` are load-bearing for Feature 12.
+> Do not remove or rename them without notifying Feature 12 owner.
+```
