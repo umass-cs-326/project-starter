@@ -85,3 +85,7 @@
     </ul>
   </div>
 </section>
+
+<span id="event-status-badge-<%= event.id %>" hx-swap-oob="true" class="px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide <%= event.status === 'draft' ? 'bg-amber-100 text-amber-800' : event.status === 'published' ? 'bg-emerald-100 text-emerald-800' : event.status === 'cancelled' ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700' %>">
+  <%= event.status %>
+</span>
