@@ -123,4 +123,44 @@ describe("RsvpService.getMemberDashboard — sorting", () => {
     }
   });
 
+  it("returns separate correctly sorted lists when a member has both upcoming and past RSVPs", async () => {
+    const rsvpRepo = CreateInMemoryRsvpRepository();
+    const eventRepo = CreateInMemoryEventRepository();
+    const service = CreateRsvpService(rsvpRepo, eventRepo);
+
+    await eventRepo.save(
+      buildEvent({
+        id: "evt-past",
+        status: "published",
+        startDatetime: new Date("2021-03-01T10:00:00.000Z"),
+        endDatetime: new Date("2021-03-01T12:00:00.000Z"),
+      }),
+    );
+    await eventRepo.save(
+      buildEvent({
+        id: "evt-future",
+        status: "published",
+        startDatetime: new Date("2027-08-01T10:00:00.000Z"),
+        endDatetime: new Date("2027-08-01T12:00:00.000Z"),
+      }),
+    );
+
+    await rsvpRepo.save(
+      buildRsvp({ id: "rsvp-past", userId: MEMBER.userId, eventId: "evt-past", status: "going" }),
+    );
+    await rsvpRepo.save(
+      buildRsvp({ id: "rsvp-future", userId: MEMBER.userId, eventId: "evt-future", status: "going" }),
+    );
+
+    const result = await service.getMemberDashboard(MEMBER.userId, MEMBER);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.upcoming).toHaveLength(1);
+      expect(result.value.upcoming[0].rsvp.id).toBe("rsvp-future");
+      expect(result.value.past).toHaveLength(1);
+      expect(result.value.past[0].rsvp.id).toBe("rsvp-past");
+    }
+  });
+
 });
