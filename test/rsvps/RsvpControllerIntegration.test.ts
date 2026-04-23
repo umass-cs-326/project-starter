@@ -38,4 +38,21 @@ describe("RSVP cancel HTTP flow", () => {
     expect(response.status).toBe(404);
   });
 
+  it("returns inline 404 error for HTMX cancel of a non-existent RSVP without redirecting", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "user@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/dashboard/rsvps/non-existent-rsvp/cancel")
+      .set("HX-Request", "true");
+
+    expect(response.status).toBe(404);
+    expect(response.headers.location).toBeUndefined();
+  });
+
 });
