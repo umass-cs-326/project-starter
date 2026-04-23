@@ -1,5 +1,5 @@
 import request from "supertest";
-import type { IAuthController } from "../../src/auth/AuthController";
+import { CreateAuthController, type IAuthController } from "../../src/auth/AuthController";
 import type { IAuthenticatedUser, UserRole } from "../../src/auth/User";
 import { CreateApp } from "../../src/app";
 import { CreateEventController } from "../../src/events/EventController";
@@ -996,5 +996,19 @@ describe("Event lifecycle HTMX flow", () => {
 
     expect(response.status).toBe(302);
     expect(response.headers.location).toBe("/events/lifecycle-event");
+  });
+  
+  describe("Event Dashboard Access & HTMX Updates", () => {
+    it("returns 403 Forbidden when a member (user role) tries to access dashboard", async () => {
+      const app = createComposedApp().getExpressApp();
+      const agent = request.agent(app);
+
+      // Login as a standard user
+      await agent.post("/login").type("form").send({ email: "user@app.test", password: "password123" });
+
+      const response = await agent.get("/dashboard");
+      expect(response.status).toBe(403);
+      expect(response.text).toContain("Only organizers and admins");
+    });
   });
 });
