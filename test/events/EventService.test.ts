@@ -1142,4 +1142,49 @@ describe("EventService", () => {
       expect(result.value.message).toBe("Past events cannot be published.");
     }
   });
+
+  it("rejects canceling a draft event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "draft", organizerId: "owner-id" }),
+    );
+
+    const result = await service.cancelEvent("event-1", {
+      userId: "owner-id",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe("Event is not in published state.");
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.status).toBe("draft");
+  });
+
+  it("rejects canceling an already-cancelled event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "cancelled", organizerId: "owner-id" }),
+    );
+
+    const result = await service.cancelEvent("event-1", {
+      userId: "admin-user",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe(
+        "Cancelled events cannot be cancelled again.",
+      );
+    }
+  });
 });
