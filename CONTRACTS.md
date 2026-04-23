@@ -2,7 +2,7 @@
 
 All service methods follow the Result<T, E> pattern from `src/lib/result.ts`.
 Changes to any contract below require team discussion before implementation.
-Undiscussed changes that force a teammate to rewrite working code =
+Undiscussed changes that force any teammate to rewrite working code =
 Integration Compromise (-10 pts).
 
 ---
