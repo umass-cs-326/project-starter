@@ -22,4 +22,20 @@ describe("RSVP cancel HTTP flow", () => {
     expect(response.status).toBe(401);
     expect(response.headers.location).toBeUndefined();
   });
+
+    it("returns 404 when an authenticated member cancels a non-existent RSVP", async () => {
+    const app = createComposedApp().getExpressApp();
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "user@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/dashboard/rsvps/non-existent-rsvp/cancel");
+
+    expect(response.status).toBe(404);
+  });
+
 });
