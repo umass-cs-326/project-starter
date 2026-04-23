@@ -1102,4 +1102,44 @@ describe("EventService", () => {
     const stored = await repository.findById("event-1");
     expect(stored?.status).toBe("published");
   });
+
+  it("rejects publishing an already-published event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "published", organizerId: "owner-id" }),
+    );
+
+    const result = await service.publishEvent("event-1", {
+      userId: "owner-id",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe("Event is not in draft state.");
+    }
+  });
+
+  it("rejects publishing an event with status past", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "past", organizerId: "owner-id" }),
+    );
+
+    const result = await service.publishEvent("event-1", {
+      userId: "admin-user",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe("Past events cannot be published.");
+    }
+  });
 });
