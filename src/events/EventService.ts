@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Err, Ok, type Result } from "../lib/result";
 import type { IUserRepository } from "../auth/UserRepository";
-import type { IEventRepository } from "../repository/EventRepository";
+import type { IEventRepository } from "./EventRepository";
 import type {
   Event,
   EventDetailViewData,

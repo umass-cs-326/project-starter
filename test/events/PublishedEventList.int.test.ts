@@ -4,7 +4,7 @@ import type { IAuthenticatedUser, UserRole } from "../../src/auth/User";
 import { CreateApp } from "../../src/app";
 import { CreateEventController } from "../../src/events/EventController";
 import { CreateEventService } from "../../src/events/EventService";
-import { CreateInMemoryEventRepository } from "../../src/repository/EventRepository";
+import { CreateInMemoryEventRepository } from "../../src/events/EventRepository";
 import { signInAuthenticatedUser, type AppSessionStore } from "../../src/session/AppSession";
 import type { ILoggingService } from "../../src/service/LoggingService";
 import type { Event } from "../../src/types/event";

@@ -5,7 +5,7 @@ import { CreateApp } from "../../src/app";
 import { CreateEventController } from "../../src/events/EventController";
 import { CreateEventService } from "../../src/events/EventService";
 import type { Event } from "../../src/types/event";
-import { CreateInMemoryEventRepository } from "../../src/repository/EventRepository";
+import { CreateInMemoryEventRepository } from "../../src/events/EventRepository";
 import type { IAppBrowserSession, AppSessionStore } from "../../src/session/AppSession";
 import type { IEventController } from "../../src/events/EventController";
 import { signInAuthenticatedUser } from "../../src/session/AppSession";
