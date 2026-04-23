@@ -7,7 +7,7 @@ import { CreateApp } from "./app";
 import type { IApp } from "./contracts";
 import { CreateEventController } from "./events/EventController";
 import { CreateEventService } from "./events/EventService";
-import { CreateInMemoryEventRepository } from "./repository/EventRepository";
+import { CreateInMemoryEventRepository } from "./events/EventRepository";
 import { CreateInMemoryRsvpRepository } from "./repository/RsvpRepository";
 import { CreateRsvpService } from "./rsvps/RsvpService";
 import { CreateRsvpController } from "./rsvps/RsvpController";

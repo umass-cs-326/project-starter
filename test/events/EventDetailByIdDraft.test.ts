@@ -1,7 +1,7 @@
 import type { Event } from "../../src/types/event";
 import type { IUserRepository } from "../../src/auth/UserRepository";
 import { Ok } from "../../src/lib/result";
-import { CreateInMemoryEventRepository } from "../../src/repository/EventRepository";
+import { CreateInMemoryEventRepository } from "../../src/events/EventRepository";
 import { CreateEventService } from "../../src/events/EventService";
 import type { ActingUser } from "../../src/events/EventService";
 
