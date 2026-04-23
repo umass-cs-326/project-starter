@@ -1002,4 +1002,189 @@ describe("EventService", () => {
       jest.useRealTimers();
     }
   });
+
+  it("allows an admin to publish a draft event they do not own", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "event-1",
+        status: "draft",
+        organizerId: "owner-id",
+      }),
+    );
+
+    const result = await service.publishEvent("event-1", {
+      userId: "admin-user",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.status).toBe("published");
+      expect(result.value.organizerId).toBe("owner-id");
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.status).toBe("published");
+  });
+
+  it("rejects publishEvent for a non-owner organizer", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "event-1",
+        status: "draft",
+        organizerId: "owner-id",
+      }),
+    );
+
+    const result = await service.publishEvent("event-1", {
+      userId: "other-organizer",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+      expect(result.value.message).toBe(
+        "Acting user is not permitted to publish this event.",
+      );
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.status).toBe("draft");
+  });
+
+  it("rejects publishEvent when the actor has member role", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "draft", organizerId: "owner-id" }),
+    );
+
+    const result = await service.publishEvent("event-1", {
+      userId: "member-user",
+      role: "member",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.status).toBe("draft");
+  });
+
+  it("rejects cancelEvent when the actor has member role", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "published", organizerId: "owner-id" }),
+    );
+
+    const result = await service.cancelEvent("event-1", {
+      userId: "member-user",
+      role: "member",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.status).toBe("published");
+  });
+
+  it("rejects publishing an already-published event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "published", organizerId: "owner-id" }),
+    );
+
+    const result = await service.publishEvent("event-1", {
+      userId: "owner-id",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe("Event is not in draft state.");
+    }
+  });
+
+  it("rejects publishing an event with status past", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "past", organizerId: "owner-id" }),
+    );
+
+    const result = await service.publishEvent("event-1", {
+      userId: "admin-user",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe("Past events cannot be published.");
+    }
+  });
+
+  it("rejects canceling a draft event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "draft", organizerId: "owner-id" }),
+    );
+
+    const result = await service.cancelEvent("event-1", {
+      userId: "owner-id",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe("Event is not in published state.");
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.status).toBe("draft");
+  });
+
+  it("rejects canceling an already-cancelled event", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({ id: "event-1", status: "cancelled", organizerId: "owner-id" }),
+    );
+
+    const result = await service.cancelEvent("event-1", {
+      userId: "admin-user",
+      role: "admin",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("InvalidEventStateTransitionError");
+      expect(result.value.message).toBe(
+        "Cancelled events cannot be cancelled again.",
+      );
+    }
+  });
 });
