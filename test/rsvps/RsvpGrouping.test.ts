@@ -109,4 +109,31 @@ describe("RsvpService.getMemberDashboard — grouping", () => {
       expect(result.value.past).toHaveLength(0);
     }
   });
+
+    it("places a going RSVP for a cancelled event in the past section", async () => {
+    const rsvpRepo = CreateInMemoryRsvpRepository();
+    const eventRepo = CreateInMemoryEventRepository();
+    const service = CreateRsvpService(rsvpRepo, eventRepo);
+
+    await eventRepo.save(
+      buildEvent({
+        id: "evt-cancelled",
+        status: "cancelled",
+        startDatetime: new Date("2027-06-01T10:00:00.000Z"),
+        endDatetime: new Date("2027-06-01T12:00:00.000Z"),
+      }),
+    );
+    await rsvpRepo.save(
+      buildRsvp({ id: "rsvp-cancelled", userId: MEMBER.userId, eventId: "evt-cancelled", status: "going" }),
+    );
+
+    const result = await service.getMemberDashboard(MEMBER.userId, MEMBER);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.past).toHaveLength(1);
+      expect(result.value.past[0].rsvp.id).toBe("rsvp-cancelled");
+      expect(result.value.upcoming).toHaveLength(0);
+    }
+  });
 });
