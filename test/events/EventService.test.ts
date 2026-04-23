@@ -1029,4 +1029,33 @@ describe("EventService", () => {
     const stored = await repository.findById("event-1");
     expect(stored?.status).toBe("published");
   });
+
+  it("rejects publishEvent for a non-owner organizer", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "event-1",
+        status: "draft",
+        organizerId: "owner-id",
+      }),
+    );
+
+    const result = await service.publishEvent("event-1", {
+      userId: "other-organizer",
+      role: "organizer",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedEventLifecycleError");
+      expect(result.value.message).toBe(
+        "Acting user is not permitted to publish this event.",
+      );
+    }
+
+    const stored = await repository.findById("event-1");
+    expect(stored?.status).toBe("draft");
+  });
 });
