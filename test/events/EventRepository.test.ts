@@ -1,5 +1,5 @@
 import type { Event } from "../../src/types/event";
-import { CreateInMemoryEventRepository } from "../../src/repository/EventRepository";
+import { CreateInMemoryEventRepository } from "../../src/events/EventRepository";
 
 function buildEvent(overrides: Partial<Event> = {}): Event {
   return {
