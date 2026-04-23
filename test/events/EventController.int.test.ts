@@ -963,4 +963,38 @@ describe("Event lifecycle HTMX flow", () => {
       "Acting user is not permitted to publish this event.",
     );
   });
+
+  it("non-HTMX publish redirects to the event detail page", async () => {
+    const app = createLifecycleApp(
+      buildLifecycleEvent({ status: "draft", organizerId: "staff-user" }),
+    );
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent.post("/events/lifecycle-event/publish");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/events/lifecycle-event");
+  });
+
+  it("non-HTMX cancel redirects to the event detail page", async () => {
+    const app = createLifecycleApp(
+      buildLifecycleEvent({ status: "published", organizerId: "staff-user" }),
+    );
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent.post("/events/lifecycle-event/cancel");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/events/lifecycle-event");
+  });
 });
