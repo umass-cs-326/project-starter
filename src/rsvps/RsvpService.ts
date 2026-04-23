@@ -1,5 +1,5 @@
 import { Err, Ok, type Result } from "../lib/result";
-import type { IRsvpRepository } from "../repository/RsvpRepository";
+import type { IRsvpRepository } from "./RsvpRepository";
 import type { IEventRepository } from "../events/EventRepository";
 import type { Rsvp, MemberDashboardData, RsvpWithEvent } from "../types/rsvp";
 import type { ActingUser } from "../events/EventService";

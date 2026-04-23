@@ -1,7 +1,7 @@
 import type { Event } from "../../src/types/event";
 import type { Rsvp } from "../../src/types/rsvp";
 import { CreateInMemoryEventRepository } from "../../src/repository/EventRepository";
-import { CreateInMemoryRsvpRepository } from "../../src/repository/RsvpRepository";
+import { CreateInMemoryRsvpRepository } from "../../src/rsvps/RsvpRepository";
 import { CreateRsvpService } from "../../src/rsvps/RsvpService";
 import type { ActingUser } from "../../src/events/EventService";
 
