@@ -1,5 +1,5 @@
 import request from "supertest";
-import type { IAuthController } from "../../src/auth/AuthController";
+import { CreateAuthController, type IAuthController } from "../../src/auth/AuthController";
 import type { IAuthenticatedUser, UserRole } from "../../src/auth/User";
 import { CreateApp } from "../../src/app";
 import { CreateEventController } from "../../src/events/EventController";
@@ -996,5 +996,40 @@ describe("Event lifecycle HTMX flow", () => {
 
     expect(response.status).toBe(302);
     expect(response.headers.location).toBe("/events/lifecycle-event");
+  });
+
+  describe("Event Dashboard Access & HTMX Updates", () => {
+    it("returns 403 Forbidden when a member (user role) tries to access dashboard", async () => {
+      const app = createComposedApp().getExpressApp();
+      const agent = request.agent(app);
+
+      // Login as a standard user
+      await agent.post("/login").type("form").send({ email: "user@app.test", password: "password123" });
+
+      const response = await agent.get("/dashboard");
+      expect(response.status).toBe(403);
+      expect(response.text).toContain("Only organizers and admins");
+    });
+    it("returns an individual table row fragment when publishing via HTMX", async () => {
+      const event = buildLifecycleEvent({ id: "htmx-ev", status: "draft", organizerId: "staff-user" });
+      const repository = CreateInMemoryEventRepository();
+      await repository.save(event);
+
+      const app = createEditTestApp(event);
+      const agent = request.agent(app);
+
+      await agent.post("/login").type("form").send({ email: "staff@app.test", password: "password123" });
+
+      const response = await agent
+        .post("/events/htmx-ev/publish")
+        .set("HX-Request", "true");
+
+      expect(response.status).toBe(200);
+      // Verify it's a row fragment, not a whole page
+      expect(response.text).toContain("<section");
+      expect(response.text).toContain("published");
+      expect(response.text).toContain("Event published.");
+      expect(response.text).not.toContain("<!doctype html>"); // Confirms it's a fragment
+    });
   });
 });
