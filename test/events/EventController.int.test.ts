@@ -856,4 +856,25 @@ describe("Event lifecycle HTMX flow", () => {
     expect(response.text).toContain('id="event-lifecycle-panel-lifecycle-event"');
     expect(response.text).toContain("Event published.");
   });
+
+  it("HTMX cancel returns lifecycle panel partial on success", async () => {
+    const app = createLifecycleApp(
+      buildLifecycleEvent({ status: "published", organizerId: "staff-user" }),
+    );
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/lifecycle-event/cancel")
+      .set("HX-Request", "true");
+
+    expect(response.status).toBe(200);
+    expect(response.text).not.toContain("<!doctype html>");
+    expect(response.text).toContain('id="event-lifecycle-panel-lifecycle-event"');
+    expect(response.text).toContain("Event cancelled.");
+  });
 });
