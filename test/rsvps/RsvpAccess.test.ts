@@ -67,4 +67,32 @@ describe("RsvpService.getMemberDashboard — access restriction", () => {
       expect(result.value.message).toContain("Only members");
     }
   });
+
+   it("returns only the requesting member's own RSVPs and not another member's", async () => {
+    const rsvpRepo = CreateInMemoryRsvpRepository();
+    const eventRepo = CreateInMemoryEventRepository();
+    const service = CreateRsvpService(rsvpRepo, eventRepo);
+
+    await eventRepo.save(buildEvent({ id: "event-1", status: "published" }));
+
+    await rsvpRepo.save(
+      buildRsvp({ id: "rsvp-member1", userId: MEMBER.userId, eventId: "event-1" }),
+    );
+    await rsvpRepo.save(
+      buildRsvp({ id: "rsvp-member2", userId: OTHER_MEMBER.userId, eventId: "event-1" }),
+    );
+
+    const result = await service.getMemberDashboard(OTHER_MEMBER.userId, OTHER_MEMBER);
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const allRsvpIds = [
+        ...result.value.upcoming,
+        ...result.value.past,
+      ].map((e) => e.rsvp.id);
+
+      expect(allRsvpIds).toContain("rsvp-member2");
+      expect(allRsvpIds).not.toContain("rsvp-member1");
+    }
+  });
 });
