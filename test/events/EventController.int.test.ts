@@ -766,3 +766,94 @@ describe("Event edit form submit HTTP flow", () => {
     expect(response.text).toContain("Past events cannot be edited.");
   });
 });
+
+// ── Helpers for lifecycle HTMX tests ─────────────────────────────────────────
+
+function buildLifecycleEvent(overrides: Partial<Event> = {}): Event {
+  return {
+    id: "lifecycle-event",
+    title: "Lifecycle Test Event",
+    description: "Test description.",
+    location: "Test Location",
+    category: "social",
+    status: "draft",
+    organizerId: "staff-user",
+    startDatetime: new Date("2026-07-01T18:00:00.000Z"),
+    endDatetime: new Date("2026-07-01T20:00:00.000Z"),
+    createdAt: new Date("2026-04-14T12:00:00.000Z"),
+    updatedAt: new Date("2026-04-14T12:00:00.000Z"),
+    ...overrides,
+  };
+}
+
+function createLifecycleApp(seedEvent: Event) {
+  const fakeUser = (role: UserRole): IAuthenticatedUser => ({
+    id: `${role}-user`,
+    email: `${role}@app.test`,
+    displayName: `${role} user`,
+    role,
+  });
+
+  const authController: IAuthController = {
+    async showLogin(res, session) {
+      res.render("auth/login", { pageError: null, session });
+    },
+    async showAdminUsers(res, session) {
+      res.render("auth/users", { pageError: null, session, users: [] });
+    },
+    async loginFromForm(res, email, _password, store: AppSessionStore) {
+      let role: UserRole;
+      if (email === "admin@app.test") {
+        role = "admin";
+      } else if (email === "staff@app.test") {
+        role = "staff";
+      } else {
+        role = "user";
+      }
+      signInAuthenticatedUser(store, fakeUser(role));
+      res.redirect("/");
+    },
+    async logoutFromForm(res) {
+      res.redirect("/login");
+    },
+    async createUserFromForm(res) {
+      res.redirect("/admin/users");
+    },
+    async deleteUserFromForm(res) {
+      res.redirect("/admin/users");
+    },
+  };
+
+  const repository = CreateInMemoryEventRepository();
+  void repository.save(seedEvent);
+
+  const logger = createNoopLogger();
+  const eventController = CreateEventController(
+    CreateEventService(repository),
+    logger,
+  );
+  return CreateApp(authController, eventController, null, logger).getExpressApp();
+}
+
+describe("Event lifecycle HTMX flow", () => {
+  it("HTMX publish returns lifecycle panel partial on success", async () => {
+    const app = createLifecycleApp(
+      buildLifecycleEvent({ status: "draft", organizerId: "staff-user" }),
+    );
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/lifecycle-event/publish")
+      .set("HX-Request", "true");
+
+    expect(response.status).toBe(200);
+    expect(response.text).not.toContain("<!doctype html>");
+    expect(response.text).toContain('id="event-lifecycle-panel-lifecycle-event"');
+    expect(response.text).toContain("Event published.");
+  });
+});
