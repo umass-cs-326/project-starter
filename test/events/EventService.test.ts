@@ -961,6 +961,42 @@ describe("EventService", () => {
     expect(stored?.title).toBe("Admin Override");
   });
 
+  it("allows an admin to publish a draft event they do not own", async () => {
+    const repository = CreateInMemoryEventRepository();
+    const service = CreateEventService(repository);
+
+    await repository.save(
+      buildEvent({
+        id: "event-1",
+        status: "draft",
+        organizerId: "owner-organizer",
+      }),
+    );
+
+    jest.useFakeTimers();
+
+    try {
+      jest.setSystemTime(new Date("2026-04-22T10:00:00.000Z"));
+
+      const result = await service.publishEvent("event-1", {
+        userId: "different-admin",
+        role: "admin",
+      });
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.status).toBe("published");
+        expect(result.value.organizerId).toBe("owner-organizer");
+        expect(result.value.updatedAt).toEqual(new Date("2026-04-22T10:00:00.000Z"));
+      }
+
+      const stored = await repository.findById("event-1");
+      expect(stored?.status).toBe("published");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("allows an organizer to edit a published event that has not yet ended", async () => {
     const repository = CreateInMemoryEventRepository();
     const service = CreateEventService(repository);
