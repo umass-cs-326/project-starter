@@ -919,4 +919,48 @@ describe("Event lifecycle HTMX flow", () => {
     expect(response.text).toContain('id="event-lifecycle-panel-lifecycle-event"');
     expect(response.text).toContain("Event is not in published state.");
   });
+
+  it("HTMX cancel by non-owner returns 403 error without layout", async () => {
+    const app = createLifecycleApp(
+      buildLifecycleEvent({ status: "published", organizerId: "admin-user" }),
+    );
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/lifecycle-event/cancel")
+      .set("HX-Request", "true");
+
+    expect(response.status).toBe(403);
+    expect(response.text).not.toContain("<!doctype html>");
+    expect(response.text).toContain(
+      "Acting user is not permitted to cancel this event.",
+    );
+  });
+
+  it("HTMX publish by non-owner returns 403 error without layout", async () => {
+    const app = createLifecycleApp(
+      buildLifecycleEvent({ status: "draft", organizerId: "admin-user" }),
+    );
+    const agent = request.agent(app);
+
+    await agent
+      .post("/login")
+      .type("form")
+      .send({ email: "staff@app.test", password: "password123" });
+
+    const response = await agent
+      .post("/events/lifecycle-event/publish")
+      .set("HX-Request", "true");
+
+    expect(response.status).toBe(403);
+    expect(response.text).not.toContain("<!doctype html>");
+    expect(response.text).toContain(
+      "Acting user is not permitted to publish this event.",
+    );
+  });
 });
