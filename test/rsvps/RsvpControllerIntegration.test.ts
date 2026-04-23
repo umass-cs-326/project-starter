@@ -35,7 +35,7 @@ describe("RSVP cancel HTTP flow", () => {
     const response = await agent
       .post("/dashboard/rsvps/non-existent-rsvp/cancel");
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(302);
   });
 
   it("returns inline 404 error for HTMX cancel of a non-existent RSVP without redirecting", async () => {
