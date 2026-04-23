@@ -64,4 +64,17 @@ describe("RsvpService.getMemberDashboard — grouping", () => {
       expect(result.value.upcoming).toHaveLength(0);
     }
   });
+
+   it("rejects an admin actor with UnauthorizedRsvpError", async () => {
+    const rsvpRepo = CreateInMemoryRsvpRepository();
+    const eventRepo = CreateInMemoryEventRepository();
+    const service = CreateRsvpService(rsvpRepo, eventRepo);
+
+    const result = await service.getMemberDashboard(ADMIN.userId, ADMIN);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.value.name).toBe("UnauthorizedRsvpError");
+    }
+  });
 });
