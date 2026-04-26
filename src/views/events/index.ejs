@@ -1,0 +1,47 @@
+<section class="mb-5 p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
+  <h1 class="text-3xl font-bold text-slate-900 mb-4">Events</h1>
+
+  <form method="GET" action="/events/search" class="mb-4 flex gap-2">
+    <input
+      type="text"
+      name="query"
+      value="<%= query ?? '' %>"
+      placeholder="Search events..."
+      class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"
+    />
+    <select name="category" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+      <option value="">All Categories</option>
+      <option value="music" <%= category === 'music' ? 'selected' : '' %>>Music</option>
+      <option value="sports" <%= category === 'sports' ? 'selected' : '' %>>Sports</option>
+      <option value="academic" <%= category === 'academic' ? 'selected' : '' %>>Academic</option>
+      <option value="social" <%= category === 'social' ? 'selected' : '' %>>Social</option>
+      <option value="food" <%= category === 'food' ? 'selected' : '' %>>Food</option>
+      <option value="arts" <%= category === 'arts' ? 'selected' : '' %>>Arts</option>
+      <option value="networking" <%= category === 'networking' ? 'selected' : '' %>>Networking</option>
+      <option value="other" <%= category === 'other' ? 'selected' : '' %>>Other</option>
+    </select>
+
+    <select name="timeframe" class="border border-slate-300 rounded-lg px-3 py-2 text-sm">
+      <option value="">All Time</option>
+      <option value="all_upcoming" <%= timeframe === 'all_upcoming' ? 'selected' : '' %>>All Upcoming</option>
+      <option value="this_week" <%= timeframe === 'this_week' ? 'selected' : '' %>>This Week</option>
+      <option value="this_weekend" <%= timeframe === 'this_weekend' ? 'selected' : '' %>>This Weekend</option>
+    </select>
+    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">Search</button>
+  </form>
+
+  <% if (events.length === 0) { %>
+    <p class="text-slate-500">No events found.</p>
+  <% } else { %>
+    <ul class="space-y-4">
+      <% events.forEach(event => { %>
+        <li class="p-4 border border-slate-200 rounded-xl bg-slate-50">
+          <a href="/events/<%= event.id %>" class="text-lg font-semibold text-blue-600 hover:underline"><%= event.title %></a>
+          <p class="text-sm text-slate-500 mt-1"><%= event.location %> &middot; <%= event.startDatetime.toLocaleDateString() %> <%= event.startDatetime.toLocaleTimeString() %></p>
+          <p class="text-sm text-slate-600 mt-1"><%= event.description %></p>
+          <span class="text-xs text-slate-400"><%= event.categrory %></span>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+</section>
