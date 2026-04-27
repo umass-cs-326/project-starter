@@ -9,6 +9,10 @@ dist/
 .env.*
 !.env.example
 
+# SQLite database
+prisma/*.db
+prisma/*.db-journal
+
 # Development TLS certificates
 certs/
 
