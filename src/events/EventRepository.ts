@@ -326,3 +326,7 @@ class PrismaEventRepository implements IEventRepository {
     return rows.map(toDomainEvent);
   }
 }
+
+export function CreatePrismaEventRepository(prisma: PrismaClient): IEventRepository {
+  return new PrismaEventRepository(prisma);
+}
