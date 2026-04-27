@@ -199,4 +199,70 @@ class PrismaEventRepository {
   async getAllEvents(): Promise<Event[]> {
     return this.findAll();
   }
+
+  async save(event: Event): Promise<Event> {
+    const raw = await this.prisma.event.upsert({
+      where: { id: event.id },
+      create: {
+        id: event.id,
+        title: event.title,
+        description: event.description,
+        location: event.location,
+        category: event.category,
+        status: event.status,
+        organizerId: event.organizerId,
+        startDatetime: event.startDatetime,
+        endDatetime: event.endDatetime,
+        createdAt: event.createdAt,
+      },
+      update: {
+        title: event.title,
+        description: event.description,
+        location: event.location,
+        category: event.category,
+        status: event.status,
+        organizerId: event.organizerId,
+        startDatetime: event.startDatetime,
+        endDatetime: event.endDatetime,
+      },
+    });
+    return toDomainEvent(raw);
+  }
+
+  async updateById(id: string, updates: EventUpdateInput): Promise<Event | undefined> {
+    try {
+      const raw = await this.prisma.event.update({
+        where: { id },
+        data: {
+          title: updates.title,
+          description: updates.description,
+          location: updates.location,
+          category: updates.category,
+          startDatetime: updates.startDatetime,
+          endDatetime: updates.endDatetime,
+        },
+      });
+      return toDomainEvent(raw);
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") {
+        return undefined;
+      }
+      throw e;
+    }
+  }
+
+  async updateStatusById(id: string, status: EventStatus): Promise<Event | undefined> {
+    try {
+      const raw = await this.prisma.event.update({
+        where: { id },
+        data: { status },
+      });
+      return toDomainEvent(raw);
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") {
+        return undefined;
+      }
+      throw e;
+    }
+  }
 }
