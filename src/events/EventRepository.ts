@@ -1,3 +1,4 @@
+import { PrismaClient, Prisma } from "@prisma/client";
 import type { Event, EventStatus, OrganizerDashboardData } from "../types/event";
 
 export type EventUpdateInput = Pick<
@@ -143,4 +144,189 @@ class InMemoryEventRepository implements IEventRepository {
 
 export function CreateInMemoryEventRepository(): IEventRepository {
   return new InMemoryEventRepository();
+}
+
+// ---------------------------------------------------------------------------
+// Prisma-backed implementation
+// ---------------------------------------------------------------------------
+
+function toDomainEvent(raw: {
+  id: string;
+  title: string;
+  description: string;
+  location: string;
+  category: string;
+  status: string;
+  organizerId: string;
+  startDatetime: Date;
+  endDatetime: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}): Event {
+  return {
+    id: raw.id,
+    title: raw.title,
+    description: raw.description,
+    location: raw.location,
+    category: raw.category,
+    status: raw.status as EventStatus,
+    organizerId: raw.organizerId,
+    startDatetime: raw.startDatetime,
+    endDatetime: raw.endDatetime,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+  };
+}
+
+class PrismaEventRepository implements IEventRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async findById(id: string): Promise<Event | undefined> {
+    const raw = await this.prisma.event.findUnique({ where: { id } });
+    return raw ? toDomainEvent(raw) : undefined;
+  }
+
+  async findByOrganizerId(organizerId: string): Promise<Event[]> {
+    const rows = await this.prisma.event.findMany({ where: { organizerId } });
+    return rows.map(toDomainEvent);
+  }
+
+  async findAll(): Promise<Event[]> {
+    const rows = await this.prisma.event.findMany();
+    return rows.map(toDomainEvent);
+  }
+
+  async getAllEvents(): Promise<Event[]> {
+    return this.findAll();
+  }
+
+  async save(event: Event): Promise<Event> {
+    const raw = await this.prisma.event.upsert({
+      where: { id: event.id },
+      create: {
+        id: event.id,
+        title: event.title,
+        description: event.description,
+        location: event.location,
+        category: event.category,
+        status: event.status,
+        organizerId: event.organizerId,
+        startDatetime: event.startDatetime,
+        endDatetime: event.endDatetime,
+        createdAt: event.createdAt,
+      },
+      update: {
+        title: event.title,
+        description: event.description,
+        location: event.location,
+        category: event.category,
+        status: event.status,
+        organizerId: event.organizerId,
+        startDatetime: event.startDatetime,
+        endDatetime: event.endDatetime,
+      },
+    });
+    return toDomainEvent(raw);
+  }
+
+  async updateById(id: string, updates: EventUpdateInput): Promise<Event | undefined> {
+    try {
+      const raw = await this.prisma.event.update({
+        where: { id },
+        data: {
+          title: updates.title,
+          description: updates.description,
+          location: updates.location,
+          category: updates.category,
+          startDatetime: updates.startDatetime,
+          endDatetime: updates.endDatetime,
+        },
+      });
+      return toDomainEvent(raw);
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") {
+        return undefined;
+      }
+      throw e;
+    }
+  }
+
+  async updateStatusById(id: string, status: EventStatus): Promise<Event | undefined> {
+    try {
+      const raw = await this.prisma.event.update({
+        where: { id },
+        data: { status },
+      });
+      return toDomainEvent(raw);
+    } catch (e) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025") {
+        return undefined;
+      }
+      throw e;
+    }
+  }
+
+  async getDashboardData(): Promise<OrganizerDashboardData> {
+    const now = new Date();
+    const allEvents = await this.findAll();
+
+    return allEvents.reduce((acc, event) => {
+      const eventDate = new Date(event.endDatetime);
+
+      if (event.status === "draft") {
+        acc.drafts.push(event);
+      } else if (event.status === "cancelled") {
+        acc.cancelled.push(event);
+      } else if (event.status === "published") {
+        if (eventDate < now) {
+          acc.past.push(event);
+        } else {
+          acc.published.push(event);
+        }
+      }
+
+      return acc;
+    }, { drafts: [], published: [], cancelled: [], past: [] } as OrganizerDashboardData);
+  }
+
+  async getEventsByOrganizer(organizerId: string): Promise<OrganizerDashboardData> {
+    const now = new Date();
+    const rows = await this.prisma.event.findMany({ where: { organizerId } });
+    const events = rows.map(toDomainEvent);
+
+    return events.reduce((acc, event) => {
+      const eventDate = new Date(event.endDatetime);
+
+      if (event.status === "draft") {
+        acc.drafts.push(event);
+      } else if (event.status === "cancelled") {
+        acc.cancelled.push(event);
+      } else if (event.status === "published") {
+        if (eventDate < now) {
+          acc.past.push(event);
+        } else {
+          acc.published.push(event);
+        }
+      }
+
+      return acc;
+    }, { drafts: [], published: [], cancelled: [], past: [] } as OrganizerDashboardData);
+  }
+
+  async getArchivedEvents(category?: string): Promise<Event[]> {
+    const now = new Date();
+    const rows = await this.prisma.event.findMany({
+      where: {
+        status: "published",
+        endDatetime: { lt: now },
+        ...(category ? { category } : {}),
+      },
+      orderBy: { endDatetime: "desc" },
+    });
+    return rows.map(toDomainEvent);
+  }
+}
+
+export function CreatePrismaEventRepository(prisma: PrismaClient): IEventRepository {
+  return new PrismaEventRepository(prisma);
 }
