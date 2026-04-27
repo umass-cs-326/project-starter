@@ -178,7 +178,7 @@ function toDomainEvent(raw: {
   };
 }
 
-class PrismaEventRepository {
+class PrismaEventRepository implements IEventRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findById(id: string): Promise<Event | undefined> {
@@ -264,5 +264,65 @@ class PrismaEventRepository {
       }
       throw e;
     }
+  }
+
+  async getDashboardData(): Promise<OrganizerDashboardData> {
+    const now = new Date();
+    const allEvents = await this.findAll();
+
+    return allEvents.reduce((acc, event) => {
+      const eventDate = new Date(event.endDatetime);
+
+      if (event.status === "draft") {
+        acc.drafts.push(event);
+      } else if (event.status === "cancelled") {
+        acc.cancelled.push(event);
+      } else if (event.status === "published") {
+        if (eventDate < now) {
+          acc.past.push(event);
+        } else {
+          acc.published.push(event);
+        }
+      }
+
+      return acc;
+    }, { drafts: [], published: [], cancelled: [], past: [] } as OrganizerDashboardData);
+  }
+
+  async getEventsByOrganizer(organizerId: string): Promise<OrganizerDashboardData> {
+    const now = new Date();
+    const rows = await this.prisma.event.findMany({ where: { organizerId } });
+    const events = rows.map(toDomainEvent);
+
+    return events.reduce((acc, event) => {
+      const eventDate = new Date(event.endDatetime);
+
+      if (event.status === "draft") {
+        acc.drafts.push(event);
+      } else if (event.status === "cancelled") {
+        acc.cancelled.push(event);
+      } else if (event.status === "published") {
+        if (eventDate < now) {
+          acc.past.push(event);
+        } else {
+          acc.published.push(event);
+        }
+      }
+
+      return acc;
+    }, { drafts: [], published: [], cancelled: [], past: [] } as OrganizerDashboardData);
+  }
+
+  async getArchivedEvents(category?: string): Promise<Event[]> {
+    const now = new Date();
+    const rows = await this.prisma.event.findMany({
+      where: {
+        status: "published",
+        endDatetime: { lt: now },
+        ...(category ? { category } : {}),
+      },
+      orderBy: { endDatetime: "desc" },
+    });
+    return rows.map(toDomainEvent);
   }
 }
