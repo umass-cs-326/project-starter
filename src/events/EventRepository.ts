@@ -150,6 +150,53 @@ export function CreateInMemoryEventRepository(): IEventRepository {
 // Prisma-backed implementation
 // ---------------------------------------------------------------------------
 
+function toDomainEvent(raw: {
+  id: string;
+  title: string;
+  description: string;
+  location: string;
+  category: string;
+  status: string;
+  organizerId: string;
+  startDatetime: Date;
+  endDatetime: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}): Event {
+  return {
+    id: raw.id,
+    title: raw.title,
+    description: raw.description,
+    location: raw.location,
+    category: raw.category,
+    status: raw.status as EventStatus,
+    organizerId: raw.organizerId,
+    startDatetime: raw.startDatetime,
+    endDatetime: raw.endDatetime,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+  };
+}
+
 class PrismaEventRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findById(id: string): Promise<Event | undefined> {
+    const raw = await this.prisma.event.findUnique({ where: { id } });
+    return raw ? toDomainEvent(raw) : undefined;
+  }
+
+  async findByOrganizerId(organizerId: string): Promise<Event[]> {
+    const rows = await this.prisma.event.findMany({ where: { organizerId } });
+    return rows.map(toDomainEvent);
+  }
+
+  async findAll(): Promise<Event[]> {
+    const rows = await this.prisma.event.findMany();
+    return rows.map(toDomainEvent);
+  }
+
+  async getAllEvents(): Promise<Event[]> {
+    return this.findAll();
+  }
 }
