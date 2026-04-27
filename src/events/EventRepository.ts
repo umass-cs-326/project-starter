@@ -1,3 +1,4 @@
+import { PrismaClient, Prisma } from "@prisma/client";
 import type { Event, EventStatus, OrganizerDashboardData } from "../types/event";
 
 export type EventUpdateInput = Pick<
@@ -143,4 +144,12 @@ class InMemoryEventRepository implements IEventRepository {
 
 export function CreateInMemoryEventRepository(): IEventRepository {
   return new InMemoryEventRepository();
+}
+
+// ---------------------------------------------------------------------------
+// Prisma-backed implementation
+// ---------------------------------------------------------------------------
+
+class PrismaEventRepository {
+  constructor(private readonly prisma: PrismaClient) {}
 }
