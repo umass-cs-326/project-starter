@@ -15,8 +15,15 @@ import {
   AppSessionStore,
   recordPageView,
   touchAppSession,
+  IAppBrowserSession,
 } from "./session/AppSession";
 import { ILoggingService } from "./service/LoggingService";
+import { IEventController } from "./event/EventController";
+import { IEventListController } from "./event/EventListController";
+import { IRSVPController } from "./rsvp/RSVPController";
+import type { IEventController as IOrganizerController } from "./organizerdashboard/OrganizerDashboard";
+import type { IDashboardController } from "./dashboard/DashboardController";
+import { IAttendeeController } from "./attendee/AttendeeController";
 
 type AsyncRequestHandler = RequestHandler;
 
@@ -34,8 +41,14 @@ class ExpressApp implements IApp {
   private readonly app: express.Express;
 
   constructor(
+    private readonly eventController: IEventController,
+    private readonly eventlistController: IEventListController,
     private readonly authController: IAuthController,
+    private readonly organizerController: IOrganizerController | null,
     private readonly logger: ILoggingService,
+    private readonly rsvpController: IRSVPController,
+    private readonly dashboardController: IDashboardController,
+    private readonly attendeeController: IAttendeeController
   ) {
     this.app = express();
     this.registerMiddleware();
@@ -72,10 +85,6 @@ class ExpressApp implements IApp {
     return req.get("HX-Request") === "true";
   }
 
-  /**
-   * Middleware helper: returns true if the request is from an authenticated user.
-   * If the user is not authenticated, it handles the response (redirect or 401).
-   */
   private requireAuthenticated(req: Request, res: Response): boolean {
     const store = sessionStore(req);
     touchAppSession(store);
@@ -97,11 +106,6 @@ class ExpressApp implements IApp {
     return false;
   }
 
-  /**
-   * Middleware helper: returns true if the authenticated user has one of the
-   * allowed roles. Calls requireAuthenticated first, so unauthenticated
-   * requests are handled automatically.
-   */
   private requireRole(
     req: Request,
     res: Response,
@@ -238,7 +242,6 @@ class ExpressApp implements IApp {
     );
 
     // ── Authenticated home page ──────────────────────────────────────
-    // TODO: Replace this placeholder with your project's main page.
 
     this.app.get(
       "/home",
@@ -250,6 +253,167 @@ class ExpressApp implements IApp {
         const browserSession = recordPageView(sessionStore(req));
         this.logger.info(`GET /home for ${browserSession.browserLabel}`);
         res.render("home", { session: browserSession, pageError: null });
+      }),
+    );
+
+    // ── Event list route (Feature 6) ─────────────────────────────────
+
+    this.app.get(
+      "/events",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        await this.eventlistController.listEvents(req, res);
+      }),
+    );
+
+    // ── Event creation routes (Feature 1) ───────────────────────────
+
+    this.app.get(
+      "/events/new",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        await this.eventController.showCreateForm(req, res);
+      }),
+    );
+
+    this.app.post(
+      "/events",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        await this.eventController.createEvent(req, res);
+      }),
+    );
+
+    // ── Event search route (Feature 10) — must be before /:id ────────
+
+    this.app.get(
+      "/events/search",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+        await this.eventController.searchEvents(req, res);
+      }),
+    );
+
+    // ── Attendee list route (Feature 12) ────────────────────────────
+
+    this.app.get(
+      "/events/:id/attendees",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        await this.attendeeController.getAttendeeList(req, res);
+      }),
+    );
+
+    // ── Event detail route (Feature 2) ───────────────────────────────
+
+    this.app.get(
+      "/events/:id",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        await this.eventController.showEvent(req, res);
+      }),
+    );
+
+    // ── Event edit route (Feature 3) ─────────────────────────────────
+
+    this.app.get(
+      "/events/:id/edit",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        await this.eventController.showEditEvent(req, res);
+      }),
+    );
+
+    this.app.post(
+      "/events/:id/edit",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        await this.eventController.updateEvent(req, res);
+      }),
+    );
+
+    // ── RSVP form route (Feature 4) ──────────────────────────────────
+
+    this.app.post(
+      "/events/:id/rsvp",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+
+        const eventId = String(req.params.id);
+        const capacity = Number(req.body.capacity);
+        const session = touchAppSession(req.session as AppSessionStore);
+
+        await this.rsvpController.toggleRSVPFromForm(req, res, { eventId, capacity }, session);
+      }),
+    );
+
+    // ── Organizer event dashboard (Feature 8) ────────────────────────
+
+    this.app.get(
+      "/organizer/dashboard",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        if (!this.organizerController) { res.status(501).send("Not implemented."); return; }
+        const store = sessionStore(req);
+        const session = recordPageView(store);
+        const currentUser = getAuthenticatedUser(store);
+        await this.organizerController.showOrganizerDashboard(res, currentUser!.userId, session);
+      }),
+    );
+
+    // ── Event publish / cancel (Feature 5) ───────────────────────────
+
+    this.app.post(
+      "/events/:id/publish",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        if (!this.organizerController) { res.status(501).send("Not implemented."); return; }
+        const store = sessionStore(req);
+        const session = touchAppSession(store);
+        const currentUser = getAuthenticatedUser(store);
+        const eventId = typeof req.params.id === "string" ? req.params.id : "";
+        await this.organizerController.publishEventFromForm(res, eventId, currentUser!.userId, session);
+      }),
+    );
+
+    this.app.post(
+      "/events/:id/cancel",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) return;
+        if (!this.organizerController) { res.status(501).send("Not implemented."); return; }
+        const store = sessionStore(req);
+        const session = touchAppSession(store);
+        const currentUser = getAuthenticatedUser(store);
+        const eventId = typeof req.params.id === "string" ? req.params.id : "";
+        await this.organizerController.cancelEventFromForm(res, eventId, currentUser!.userId, session);
+      }),
+    );
+
+    // ── RSVP Dashboard route (Feature 7) ─────────────────────────────
+
+    this.app.get(
+      "/dashboard",
+      asyncHandler(async (req, res) => {
+        if (!this.requireAuthenticated(req, res)) {
+          return;
+        }
+        await this.dashboardController.getDashboard(req, res);
       }),
     );
 
@@ -271,8 +435,14 @@ class ExpressApp implements IApp {
 }
 
 export function CreateApp(
+  eventController: IEventController,
+  eventlistController: IEventListController,
   authController: IAuthController,
+  organizerController: IOrganizerController | null,
   logger: ILoggingService,
+  rsvpController: IRSVPController,
+  dashboardController: IDashboardController,
+  attendeeController: IAttendeeController
 ): IApp {
-  return new ExpressApp(authController, logger);
+  return new ExpressApp(eventController, eventlistController, authController, organizerController, logger, rsvpController, dashboardController, attendeeController);
 }
