@@ -14,6 +14,7 @@ export interface IEventRepository {
   updateStatusById(id: string, status: EventStatus): Promise<Event | undefined>;
   findAll(): Promise<Event[]>;
   getAllEvents(): Promise<Event[]>;
+  findPublishedUpcoming(now: Date): Promise<Event[]>;
   getDashboardData(): Promise<OrganizerDashboardData>;
   getEventsByOrganizer(organizerId: string): Promise<OrganizerDashboardData>;
   getArchivedEvents(category?: string): Promise<Event[]>;
@@ -81,8 +82,13 @@ class InMemoryEventRepository implements IEventRepository {
   }
 
   public async getAllEvents(): Promise<Event[]> {
-    // Converts the Map values into a simple array
     return [...this.events.values()];
+  }
+
+  async findPublishedUpcoming(now: Date): Promise<Event[]> {
+    return Array.from(this.events.values()).filter(
+      (event) => event.status === "published" && event.endDatetime.getTime() > now.getTime(),
+    );
   }
 
   public async getDashboardData(): Promise<OrganizerDashboardData> {
@@ -198,6 +204,17 @@ class PrismaEventRepository implements IEventRepository {
 
   async getAllEvents(): Promise<Event[]> {
     return this.findAll();
+  }
+
+  async findPublishedUpcoming(now: Date): Promise<Event[]> {
+    const rows = await this.prisma.event.findMany({
+      where: {
+        status: "published",
+        endDatetime: { gt: now },
+      },
+      orderBy: { startDatetime: "asc" },
+    });
+    return rows.map(toDomainEvent);
   }
 
   async save(event: Event): Promise<Event> {
