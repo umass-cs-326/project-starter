@@ -231,7 +231,7 @@ class EventService implements IEventService {
       timeframe: this.normalizeTimeframe(rawTimeframe),
     };
 
-    const events = await this.events.findAll();
+    const events = await this.events.findPublishedUpcoming(now);
     return Ok(this.buildPublishedEventList(events, normalizedFilters, now));
   }
 
