@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { Rsvp, RsvpStatus } from "../types/rsvp";
+import type { Rsvp, RsvpStatus, RsvpWithEvent } from "../types/rsvp";
+import type { IEventRepository } from "../events/EventRepository";
 
 export interface CreateRsvpInput {
   userId: string;
@@ -10,6 +11,7 @@ export interface CreateRsvpInput {
 export interface IRsvpRepository {
   findById(id: string): Promise<Rsvp | undefined>;
   findByUserId(userId: string): Promise<Rsvp[]>;
+  findByUserIdWithEvents(userId: string): Promise<RsvpWithEvent[]>;
   findByUserIdAndEventId(userId: string, eventId: string): Promise<Rsvp | undefined>;
   save(rsvp: Rsvp): Promise<Rsvp>;
   updateStatus(rsvpId: string, status: RsvpStatus): Promise<Rsvp | undefined>;
@@ -18,12 +20,25 @@ export interface IRsvpRepository {
 class InMemoryRsvpRepository implements IRsvpRepository {
   private readonly rsvps = new Map<string, Rsvp>();
 
+  constructor(private readonly eventRepo?: IEventRepository) {}
+
   async findById(id: string): Promise<Rsvp | undefined> {
     return this.rsvps.get(id);
   }
 
   async findByUserId(userId: string): Promise<Rsvp[]> {
     return Array.from(this.rsvps.values()).filter((r) => r.userId === userId);
+  }
+
+  async findByUserIdWithEvents(userId: string): Promise<RsvpWithEvent[]> {
+    if (!this.eventRepo) return [];
+    const rsvps = Array.from(this.rsvps.values()).filter((r) => r.userId === userId);
+    const result: RsvpWithEvent[] = [];
+    for (const rsvp of rsvps) {
+      const event = await this.eventRepo.findById(rsvp.eventId);
+      if (event) result.push({ rsvp, event });
+    }
+    return result;
   }
 
   async findByUserIdAndEventId(
@@ -51,9 +66,11 @@ class InMemoryRsvpRepository implements IRsvpRepository {
   }
 }
 
-export function CreateInMemoryRsvpRepository(): IRsvpRepository {
-  return new InMemoryRsvpRepository();
+export function CreateInMemoryRsvpRepository(events?: IEventRepository): IRsvpRepository {
+  return new InMemoryRsvpRepository(events);
 }
+
+
 
 /**
  * Seeds the repository with an initial set of RSVPs for development/testing.
@@ -76,3 +93,4 @@ export async function seedRsvpRepository(
     await repo.save(rsvp);
   }
 }
+
