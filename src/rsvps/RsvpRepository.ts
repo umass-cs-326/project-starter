@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { PrismaClient } from "@prisma/client";
 import type { Rsvp, RsvpStatus, RsvpWithEvent } from "../types/rsvp";
+import type { Event, EventStatus } from "../types/event";
 import type { IEventRepository } from "../events/EventRepository";
 
 export interface CreateRsvpInput {
@@ -94,3 +96,88 @@ export async function seedRsvpRepository(
   }
 }
 
+function toDomainEvent(raw: {
+  id: string;
+  title: string;
+  description: string;
+  location: string;
+  category: string;
+  status: string;
+  organizerId: string;
+  startDatetime: Date;
+  endDatetime: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}): Event {
+  return {
+    id: raw.id,
+    title: raw.title,
+    description: raw.description,
+    location: raw.location,
+    category: raw.category,
+    status: raw.status as EventStatus,
+    organizerId: raw.organizerId,
+    startDatetime: raw.startDatetime,
+    endDatetime: raw.endDatetime,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+  };
+}
+
+// Prisma-backed implementation
+
+function toDomainRsvp(raw: {
+  id: string;
+  userId: string;
+  eventId: string;
+  status: string;
+  createdAt: Date;
+  updatedAt: Date;
+}): Rsvp {
+  return {
+    id: raw.id,
+    userId: raw.userId,
+    eventId: raw.eventId,
+    status: raw.status as RsvpStatus,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+  };
+}
+
+class PrismaRsvpRepository implements IRsvpRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async findById(id: string): Promise<Rsvp | undefined> {
+    const raw = await this.prisma.rsvp.findUnique({ where: { id } });
+    return raw ? toDomainRsvp(raw) : undefined;
+  }
+
+  async findByUserId(userId: string): Promise<Rsvp[]> {
+    const rows = await this.prisma.rsvp.findMany({ where: { userId } });
+    return rows.map(toDomainRsvp);
+  }
+
+  async findByUserIdWithEvents(userId: string): Promise<RsvpWithEvent[]> {
+    const rows = await this.prisma.rsvp.findMany({
+      where: { userId },
+      include: { event: true },
+    });
+    return rows.map((row) => ({
+      rsvp: toDomainRsvp(row),
+      event: toDomainEvent(row.event),
+    }));
+  }
+
+  // findByUserIdAndEventId, save, and updateStatus added in next commit
+  async findByUserIdAndEventId(_userId: string, _eventId: string): Promise<Rsvp | undefined> {
+    throw new Error("Not yet implemented");
+  }
+
+  async save(_rsvp: Rsvp): Promise<Rsvp> {
+    throw new Error("Not yet implemented");
+  }
+
+  async updateStatus(_rsvpId: string, _status: RsvpStatus): Promise<Rsvp | undefined> {
+    throw new Error("Not yet implemented");
+  }
+}
