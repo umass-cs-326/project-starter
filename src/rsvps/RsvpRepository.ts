@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, Prisma } from "@prisma/client";
 import type { Rsvp, RsvpStatus, RsvpWithEvent } from "../types/rsvp";
 import type { Event, EventStatus } from "../types/event";
 import type { IEventRepository } from "../events/EventRepository";
@@ -169,15 +169,56 @@ class PrismaRsvpRepository implements IRsvpRepository {
   }
 
   // findByUserIdAndEventId, save, and updateStatus added in next commit
-  async findByUserIdAndEventId(_userId: string, _eventId: string): Promise<Rsvp | undefined> {
-    throw new Error("Not yet implemented");
+   async findByUserIdAndEventId(
+    userId: string,
+    eventId: string,
+  ): Promise<Rsvp | undefined> {
+    const raw = await this.prisma.rsvp.findUnique({
+      where: { userId_eventId: { userId, eventId } },
+    });
+    return raw ? toDomainRsvp(raw) : undefined;
   }
 
-  async save(_rsvp: Rsvp): Promise<Rsvp> {
-    throw new Error("Not yet implemented");
+  async save(rsvp: Rsvp): Promise<Rsvp> {
+    const raw = await this.prisma.rsvp.upsert({
+      where: { userId_eventId: { userId: rsvp.userId, eventId: rsvp.eventId } },
+      create: {
+        id: rsvp.id,
+        userId: rsvp.userId,
+        eventId: rsvp.eventId,
+        status: rsvp.status,
+        createdAt: rsvp.createdAt,
+      },
+      update: {
+        status: rsvp.status,
+      },
+    });
+    return toDomainRsvp(raw);
   }
 
-  async updateStatus(_rsvpId: string, _status: RsvpStatus): Promise<Rsvp | undefined> {
-    throw new Error("Not yet implemented");
+  async updateStatus(
+    rsvpId: string,
+    status: RsvpStatus,
+  ): Promise<Rsvp | undefined> {
+    try {
+      const raw = await this.prisma.rsvp.update({
+        where: { id: rsvpId },
+        data: { status },
+      });
+      return toDomainRsvp(raw);
+    } catch (e) {
+      const { Prisma } = await import("@prisma/client");
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === "P2025"
+      ) {
+        return undefined;
+      }
+      throw e;
+      }
+    }
   }
-}
+
+  export function CreatePrismaRsvpRepository(prisma: PrismaClient): IRsvpRepository {
+    return new PrismaRsvpRepository(prisma);
+  }
