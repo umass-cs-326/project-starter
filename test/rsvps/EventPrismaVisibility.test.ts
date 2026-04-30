@@ -40,3 +40,19 @@ describe("Visibility rule — published events", () => {
     }
   });
 });
+
+describe("Visibility rule — draft events hidden from non-owners", () => {
+  it("returns an error when a non-owner requests a draft event", async () => {
+    const eventRepo = CreateInMemoryEventRepository();
+    const userRepo = CreateInMemoryUserRepository();
+    const service = CreateEventService(eventRepo, userRepo);
+
+    const event = makeEvent({ status: "draft", organizerId: "organizer-1" });
+    await eventRepo.save(event);
+
+    const actor = { userId: "member-99", role: "member" as const };
+    const result = await service.getEventDetailById(event.id, actor);
+
+    expect(result.ok).toBe(false);
+  });
+});
