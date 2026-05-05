@@ -14,6 +14,8 @@ export type DashboardRsvpEntry = {
     status: "draft" | "published" | "cancelled" | "past";
     startDateTime: Date;
     endDateTime: Date;
+    attendeeCount: number;
+    waitlistCount: number;
   };
 };
 
@@ -119,6 +121,18 @@ class InMemoryMemberRsvpsDashboardService implements IMemberRsvpsDashboardServic
       return Err(UnexpectedDependencyError(eventResult.value.message));
     }
 
+    const rsvpSnapshotResult = await this.rsvps.listRSVPsByEvent(rsvp.eventId);
+    if (rsvpSnapshotResult.ok === false) {
+      return Err(UnexpectedDependencyError(rsvpSnapshotResult.value.message));
+    }
+
+    const attendeeCount = rsvpSnapshotResult.value.filter(
+      (eventRsvp) => eventRsvp.status === "going",
+    ).length;
+    const waitlistCount = rsvpSnapshotResult.value.filter(
+      (eventRsvp) => eventRsvp.status === "waitlisted",
+    ).length;
+
     return Ok({
       rsvpId: rsvp.id,
       rsvpStatus: rsvp.status,
@@ -132,6 +146,8 @@ class InMemoryMemberRsvpsDashboardService implements IMemberRsvpsDashboardServic
         status: eventResult.value.status,
         startDateTime: eventResult.value.startDateTime,
         endDateTime: eventResult.value.endDateTime,
+        attendeeCount,
+        waitlistCount,
       },
     });
   }
@@ -156,6 +172,18 @@ class InMemoryMemberRsvpsDashboardService implements IMemberRsvpsDashboardServic
         return Err(UnexpectedDependencyError(eventResult.value.message));
       }
 
+      const rsvpSnapshotResult = await this.rsvps.listRSVPsByEvent(rsvp.eventId);
+      if (rsvpSnapshotResult.ok === false) {
+        return Err(UnexpectedDependencyError(rsvpSnapshotResult.value.message));
+      }
+
+      const attendeeCount = rsvpSnapshotResult.value.filter(
+        (eventRsvp) => eventRsvp.status === "going",
+      ).length;
+      const waitlistCount = rsvpSnapshotResult.value.filter(
+        (eventRsvp) => eventRsvp.status === "waitlisted",
+      ).length;
+
       entries.push({
         rsvpId: rsvp.id,
         rsvpStatus: rsvp.status,
@@ -169,6 +197,8 @@ class InMemoryMemberRsvpsDashboardService implements IMemberRsvpsDashboardServic
           status: eventResult.value.status,
           startDateTime: eventResult.value.startDateTime,
           endDateTime: eventResult.value.endDateTime,
+          attendeeCount,
+          waitlistCount,
         },
       });
     }

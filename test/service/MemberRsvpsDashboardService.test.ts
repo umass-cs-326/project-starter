@@ -14,6 +14,8 @@ describe("MemberRsvpsDashboardService", () => {
         "Design Critique Circle",
         "Spring Hack Night",
       ]);
+      expect(result.value.upcoming[1].event.attendeeCount).toBe(2);
+      expect(result.value.upcoming[1].event.waitlistCount).toBe(1);
       expect(result.value.history.map((entry) => entry.event.title)).toEqual([
         "Community Picnic",
         "JavaScript Lightning Talks",
@@ -44,6 +46,7 @@ describe("MemberRsvpsDashboardService", () => {
         "JavaScript Lightning Talks",
       ]);
       expect(dashboardResult.value.history[0].rsvpStatus).toBe("cancelled");
+      expect(dashboardResult.value.history[0].event.attendeeCount).toBe(1);
     }
   });
 
