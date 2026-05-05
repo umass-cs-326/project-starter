@@ -4,7 +4,18 @@
   hx-trigger="click"
   hx-target="this"
   hx-swap="outerHTML"
-  class="px-3 py-1 bg-slate-200 rounded hover:bg-slate-300 text-sm"
+  class="p-2 rounded-full transition hover:bg-slate-100"
+  title="<%= status === 'saved' ? 'Unsave event' : 'Save event' %>"
 >
-  <%= status === "saved" ? "Unsave" : "Save" %>
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    class="w-6 h-6 transition-colors duration-200
+           <%= status === 'saved' ? 'text-blue-600' : 'text-slate-400 hover:text-blue-600' %>"
+    fill="<%= status === 'saved' ? 'currentColor' : 'none' %>"
+    stroke="currentColor"
+    stroke-width="2"
+  >
+    <path d="M6 2C4.9 2 4 2.9 4 4v18l8-4 8 4V4c0-1.1-.9-2-2-2H6z"/>
+  </svg>
 </button>
