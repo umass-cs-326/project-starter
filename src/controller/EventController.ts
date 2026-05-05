@@ -45,6 +45,7 @@ export interface IEventController {
       capacity: string;
       startDateTime: string;
       endDateTime: string;
+      htmx: boolean;
     },
     organizerId: string,
     session: IAppBrowserSession,
@@ -433,6 +434,7 @@ class EventController implements IEventController {
       capacity: string;
       startDateTime: string;
       endDateTime: string;
+      htmx: boolean;
     },
     organizerId: string,
     session: IAppBrowserSession,
@@ -464,8 +466,12 @@ class EventController implements IEventController {
       res.status(500).render("partials/error", { message: "Unable to create event.", layout: false});
       return;
     }
-    
-    res.redirect("/home");
+
+    if (input.htmx) {
+      res.set("HX-Redirect", "/home").send();
+    } else {
+      res.redirect("/home");
+    }
   }
 
   async showEditEventForm(
