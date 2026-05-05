@@ -422,9 +422,14 @@ class ExpressApp implements IApp {
                 await this.eventController.showArchivePage(
                     res,
                     recordPageView(sessionStore(req)),
-                    typeof req.query.category === "string"
-                        ? req.query.category
-                        : undefined,
+                    Array.isArray(req.query.category)
+                        ? req.query.category.filter(
+                              (value): value is string =>
+                                  typeof value === "string",
+                          )
+                        : typeof req.query.category === "string"
+                          ? [req.query.category]
+                          : undefined,
                     this.isHtmxRequest(req),
                 );
             }),

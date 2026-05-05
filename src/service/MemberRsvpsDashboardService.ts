@@ -82,11 +82,11 @@ class InMemoryMemberRsvpsDashboardService implements IMemberRsvpsDashboardServic
 
   private sortUpcoming(entries: DashboardRsvpEntry[]): DashboardRsvpEntry[] {
     return [...entries].sort((left, right) => {
-      const byStart = left.event.startDateTime.getTime() - right.event.startDateTime.getTime();
+      const byStart = right.event.startDateTime.getTime() - left.event.startDateTime.getTime();
       if (byStart !== 0) {
         return byStart;
       }
-      return left.rsvpedAt.getTime() - right.rsvpedAt.getTime();
+      return right.rsvpedAt.getTime() - left.rsvpedAt.getTime();
     });
   }
 
