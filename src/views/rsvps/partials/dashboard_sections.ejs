@@ -37,12 +37,6 @@
               entry.rsvpStatus === "waitlisted"
                 ? "bg-amber-100 text-amber-800 ring-amber-200"
                 : "bg-blue-100 text-blue-700 ring-blue-200";
-            const attendeeCount = Number.isFinite(entry.event.attendeeCount)
-              ? entry.event.attendeeCount
-              : 0;
-            const waitlistCount = Number.isFinite(entry.event.waitlistCount)
-              ? entry.event.waitlistCount
-              : 0;
           %>
           <section class="rounded-xl border border-slate-200 bg-slate-50 p-4 transition hover:border-blue-200 hover:bg-white">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -51,16 +45,19 @@
                 <div class="grid gap-1 text-sm text-slate-500">
                   <p class="mb-0"><%= entry.event.location %></p>
                   <p class="mb-0"><%= entry.event.startDateTime.toLocaleString() %></p>
-                  <p class="mb-0">
-                    <span class="font-medium text-slate-700"><%= attendeeCount %></span> going
-                    |
-                    <span class="font-medium text-slate-700"><%= waitlistCount %></span> waitlisted
-                  </p>
                 </div>
               </div>
-              <span class="w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 <%= statusClasses %>">
-                <%= entry.rsvpStatus %>
-              </span>
+              <div class="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end">
+                <span class="w-fit rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 <%= statusClasses %>">
+                  <%= entry.rsvpStatus %>
+                </span>
+                <a
+                  href="/events/<%= entry.event.id %>"
+                  class="text-blue-700 no-underline hover:underline text-sm font-medium"
+                >
+                  View Event
+                </a>
+              </div>
             </div>
             <p class="text-slate-600 text-sm mt-3 mb-3"><%= entry.event.description %></p>
             <form
@@ -139,12 +136,6 @@
               historyLabel === "cancelled"
                 ? "bg-rose-100 text-rose-700 ring-rose-200"
                 : "bg-slate-200 text-slate-700 ring-slate-300";
-            const attendeeCount = Number.isFinite(entry.event.attendeeCount)
-              ? entry.event.attendeeCount
-              : 0;
-            const waitlistCount = Number.isFinite(entry.event.waitlistCount)
-              ? entry.event.waitlistCount
-              : 0;
           %>
           <section class="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -153,16 +144,19 @@
                 <div class="grid gap-1 text-sm text-slate-500">
                   <p class="mb-0"><%= entry.event.location %></p>
                   <p class="mb-0"><%= entry.event.startDateTime.toLocaleString() %></p>
-                  <p class="mb-0">
-                    <span class="font-medium text-slate-700"><%= attendeeCount %></span> going
-                    |
-                    <span class="font-medium text-slate-700"><%= waitlistCount %></span> waitlisted
-                  </p>
                 </div>
               </div>
-              <span class="w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 <%= historyClasses %>">
-                <%= historyLabel %>
-              </span>
+              <div class="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end">
+                <span class="w-fit rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 <%= historyClasses %>">
+                  <%= historyLabel %>
+                </span>
+                <a
+                  href="/events/<%= entry.event.id %>"
+                  class="text-blue-700 no-underline hover:underline text-sm font-medium"
+                >
+                  View Event
+                </a>
+              </div>
             </div>
             <p class="text-slate-600 text-sm mt-3 mb-0"><%= entry.event.description %></p>
           </section>

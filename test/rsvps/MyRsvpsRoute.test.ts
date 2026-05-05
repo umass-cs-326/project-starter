@@ -42,8 +42,8 @@ describe("GET /my-rsvps", () => {
     expect(response.text).toContain("Past And Cancelled");
     expect(response.text).toContain("Spring Hack Night");
     expect(response.text).toContain("Design Critique Circle");
-    expect(response.text).toContain("2</span> going");
-    expect(response.text).toContain("1</span> waitlisted");
+    expect(response.text).toContain('href="/events/1"');
+    expect(response.text).toContain('href="/events/2"');
   });
 
   it("blocks staff users from opening the member dashboard", async () => {
@@ -99,7 +99,7 @@ describe("GET /my-rsvps", () => {
     expect(cancelResponse.text).toContain("cancelled");
     expect(cancelResponse.text).toContain("Design Critique Circle");
     expect(cancelResponse.text).toContain("Leave Waitlist");
-    expect(cancelResponse.text).toContain("1</span> going");
+    expect(cancelResponse.text).toContain('href="/events/1"');
   });
 
   it("lets a waitlisted member leave the waitlist from the dashboard inline", async () => {
