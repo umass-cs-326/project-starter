@@ -56,7 +56,7 @@ export interface IEventController {
     eventId: number,
     currentUser: IAuthenticatedUserSession,
   ): Promise<void>;
-    toggleRSVPInline(
+  toggleRSVPInline(
     res: Response,
     eventId: number,
     currentUser: IAuthenticatedUserSession,
