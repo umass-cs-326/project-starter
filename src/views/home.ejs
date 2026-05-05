@@ -1,44 +1,79 @@
-<a 
-  href="/users/<%= session.authenticatedUser.userId %>/saved-events"
-  class="text-blue-600 hover:underline text-sm"
+<a
+ href="/users/<%= session.authenticatedUser.userId %>/saved-events"
+ class="text-blue-600 hover:underline text-sm"
 >
-  Saved Events
+ Saved Events
 </a>
+
 
 <div id="search-error"></div>
 
-<% if (pageError) { %>
-  <%- include("partials/error", { message: pageError }) %>
-<% } %>
-<input 
-  type="text"
-  name="q"
-  placeholder="Search events..."
-  class="px-3 py-2 border border-slate-300 rounded-lg w-full mb-4"
 
-  hx-get="/events/search"
-  hx-trigger="keyup changed delay:500ms"
-  hx-target="#event-list"
-  hx-swap="innerHTML"
-  hx-indicator="#loading"
-/>
+<% if (pageError) { %>
+ <%- include("partials/error", { message: pageError }) %>
+<% } %>
+<div
+ class="max-w-3xl mx-auto mb-6"
+ x-data="{ query: '' }"
+>
+ <h1 class="text-2xl md:text-3xl font-bold text-center mb-4">
+   Browse Events
+ </h1>
+
+
+ <div class="relative">
+
+
+  
+   <input
+     x-ref="searchInput"
+     type="text"
+     name="q"
+     placeholder="Search events by title, description, or location..."
+     x-model="query"
+
+
+     class="w-full px-4 py-3 rounded-xl border border-slate-300 shadow-sm
+            focus:ring-2 focus:ring-blue-500 focus:outline-none text-lg"
+
+
+     hx-get="/events/search"
+     hx-trigger="input changed delay:500ms"
+     hx-target="#event-list"
+     hx-swap="innerHTML"
+     hx-indicator="#loading"
+   />
+
+   <button
+   x-show="query.length > 0"
+   x-on:click="
+     query = '';
+     $refs.searchInput.value = '';
+     $refs.searchInput.dispatchEvent(new Event('input'));
+   "
+   class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-black"
+  >
+   ✕
+  </button>
+ </div>
+</div>
 <div id="loading" style="display:none;" class="text-sm text-slate-500 mb-2">
-  Searching...
+ Searching...
 </div>
 <section class="mb-5 max-w-3xl p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
-  <div class="flex items-center justify-between mb-4">
-    <h2 class="text-xl font-semibold">Published Events</h2>
-    <% if (session.authenticatedUser && session.authenticatedUser.role !== "user") { %>
-      <a
-        href="/events/new"
-        class="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium no-underline hover:bg-blue-700 text-sm"
-      >
-        + Create Event
-      </a>
-    <% } %>
-  </div>
-  <div id="event-list">
-    <% const eventsToShow = typeof events !== "undefined" ? events : publishedEvents; %>
-    <%- include("partials/eventList", { events: eventsToShow }) %>
-  </div>
+ <div class="flex items-center justify-between mb-4">
+   <h2 class="text-xl font-semibold">Published Events</h2>
+   <% if (session.authenticatedUser && session.authenticatedUser.role !== "user") { %>
+     <a
+       href="/events/new"
+       class="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium no-underline hover:bg-blue-700 text-sm"
+     >
+       + Create Event
+     </a>
+   <% } %>
+ </div>
+ <div id="event-list">
+   <% const eventsToShow = typeof events !== "undefined" ? events : publishedEvents; %>
+   <%- include("partials/eventList", { events: eventsToShow }) %>
+ </div>
 </section>
