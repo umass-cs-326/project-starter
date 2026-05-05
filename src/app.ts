@@ -559,6 +559,7 @@ class ExpressApp implements IApp {
                             typeof req.body.endDateTime === "string"
                                 ? req.body.endDateTime
                                 : "",
+                        htmx: this.isHtmxRequest(req),
                     },
                     organizerId,
                     touchAppSession(store),
