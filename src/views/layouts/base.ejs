@@ -3,40 +3,40 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Project Starter</title>
+    <title>Events Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script>document.addEventListener("htmx:beforeSwap", function(e) { if (e.detail.xhr.status >= 400) { e.detail.shouldSwap = true; e.detail.isError = false; } });</script>
   </head>
   <body class="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 text-slate-900 p-6">
     <div class="max-w-5xl mx-auto">
       <nav class="flex items-center justify-between gap-3 mb-6 flex-wrap">
-        <a
-          href="<%= session?.authenticatedUser ? '/home' : '/login' %>"
-          class="inline-flex items-center gap-2.5 px-4 py-3 rounded-xl bg-white border border-slate-200 shadow-lg font-bold text-slate-900 no-underline"
-        >
-          <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-blue-400 to-blue-600"></span>
-          Project Starter
-        </a>
+        <% if (session?.authenticatedUser) { %>
+          <a
+            href="/home"
+            class="inline-flex items-center gap-2.5 px-5 py-3 rounded-2xl bg-emerald-500 font-black text-white no-underline transition-all hover:bg-emerald-600 group active:scale-95 shadow-sm"
+          >
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+            </svg>
+            <span>Events Dashboard</span>
+          </a>
+        <% } %>
         <div class="flex items-center gap-3 flex-wrap">
-          <% if (session?.authenticatedUser) { %>
-            <% if (session.authenticatedUser.role === "admin") { %>
-              <a href="/admin/users" class="text-blue-700 font-semibold no-underline hover:underline">Manage Users</a>
-            <% } %>
-            <span class="text-slate-500">
-              Signed in as <strong class="text-slate-700"><%= session.authenticatedUser.displayName %></strong>
-              (<%= session.authenticatedUser.role %>)
-            </span>
-            <form method="post" action="/logout" class="m-0">
+            <% if (session?.authenticatedUser) { %>
+              <span class="text-slate-500 ml-2">
+                Signed in as <strong class="text-slate-700"><%= session.authenticatedUser.displayName %></strong>
+                (<%= session.authenticatedUser.role %>)
+              </span>
+            <form method="post" action="/logout" class="m-0 ml-1">
               <button
                 type="submit"
-                class="px-3.5 py-2 rounded-lg bg-white text-blue-700 border border-slate-200 cursor-pointer hover:bg-blue-50 text-sm font-medium"
+                class="px-4 py-2 rounded-full bg-white text-slate-600 border border-slate-200 cursor-pointer hover:bg-slate-50 hover:text-rose-600 font-bold text-sm shadow-sm transition-colors"
               >
                 Log out
               </button>
             </form>
-          <% } else { %>
-            <a href="/login" class="text-blue-700 font-semibold no-underline hover:underline">Log in</a>
           <% } %>
         </div>
       </nav>
