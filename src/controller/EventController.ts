@@ -33,6 +33,16 @@ function formatRelativeTime(date: Date, now: Date = new Date()): string {
   return `${elapsedDays} day${elapsedDays === 1 ? "" : "s"} ago`;
 }
 
+function normalizeArchiveCategories(categories?: string[]): string[] {
+  return Array.from(
+    new Set(
+      (categories ?? [])
+        .map((category) => String(category).trim().toLowerCase())
+        .filter((category) => category.length > 0),
+    ),
+  );
+}
+
 export interface IEventController {
   showNewEventForm(res: Response, session: IAppBrowserSession): Promise<void>;
   createEventFromForm(
@@ -64,7 +74,7 @@ export interface IEventController {
   showArchivePage(
     res: Response,
     session: IAppBrowserSession,
-    category?: string,
+    categories?: string[],
     htmx?: boolean,
   ): Promise<void>;
   showSavedEvents(
@@ -598,12 +608,13 @@ class EventController implements IEventController {
   async showArchivePage(
     res: Response,
     session: IAppBrowserSession,
-    category?: string,
+    selectedCategories?: string[],
     htmx: boolean = false,
   ): Promise<void> {
     this.logger.info("Showing archived events page");
 
-    const result = await this.eventService.getArchivedEvents(category);
+    const result = await this.eventService.getArchivedEvents(selectedCategories);
+    const allArchivedResult = await this.eventService.getArchivedEvents();
 
     if (!result.ok && this.isEventError(result.value)) {
       const error = result.value;
@@ -623,8 +634,26 @@ class EventController implements IEventController {
       return;
     }
 
+    if (!allArchivedResult.ok && this.isEventError(allArchivedResult.value)) {
+      const error = allArchivedResult.value;
+      const status = this.mapErrorStatus(error);
+      res.status(status).render("partials/error", {
+        message: error.message,
+        layout: false,
+      });
+      return;
+    }
+
+    if (!allArchivedResult.ok) {
+      res.status(500).render("partials/error", {
+        message: "Unable to load archived events.",
+        layout: false,
+      });
+      return;
+    }
+
     const categories = Array.from(
-      new Set(result.value.map((event) => event.category)),
+      new Set(allArchivedResult.value.map((event) => event.category)),
     ).sort();
 
     const viewModel = {
@@ -632,13 +661,15 @@ class EventController implements IEventController {
       pageError: null,
       events: result.value,
       categories,
-      selectedCategory: String(category ?? "").trim().toLowerCase(),
+      selectedCategories: normalizeArchiveCategories(selectedCategories),
     };
 
     if (htmx) {
-      res.render("events/partials/archive-list", {
+      res.render("events/partials/archive-browser", {
         layout: false,
         events: viewModel.events,
+        categories: viewModel.categories,
+        selectedCategories: viewModel.selectedCategories,
       });
       return;
     }
