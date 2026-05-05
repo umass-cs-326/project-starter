@@ -45,6 +45,11 @@
                 <div class="grid gap-1 text-sm text-slate-500">
                   <p class="mb-0"><%= entry.event.location %></p>
                   <p class="mb-0"><%= entry.event.startDateTime.toLocaleString() %></p>
+                  <p class="mb-0">
+                    <span class="font-medium text-slate-700"><%= entry.event.attendeeCount %></span> going
+                    |
+                    <span class="font-medium text-slate-700"><%= entry.event.waitlistCount %></span> waitlisted
+                  </p>
                 </div>
               </div>
               <span class="w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 <%= statusClasses %>">
@@ -136,6 +141,11 @@
                 <div class="grid gap-1 text-sm text-slate-500">
                   <p class="mb-0"><%= entry.event.location %></p>
                   <p class="mb-0"><%= entry.event.startDateTime.toLocaleString() %></p>
+                  <p class="mb-0">
+                    <span class="font-medium text-slate-700"><%= entry.event.attendeeCount %></span> going
+                    |
+                    <span class="font-medium text-slate-700"><%= entry.event.waitlistCount %></span> waitlisted
+                  </p>
                 </div>
               </div>
               <span class="w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 <%= historyClasses %>">
