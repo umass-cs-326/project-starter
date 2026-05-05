@@ -37,6 +37,8 @@ describe("Event comments routes", () => {
     expect(response.status).toBe(200);
     expect(response.text).toContain("Spring Hack Night");
     expect(response.text).toContain("Comments");
+    expect(response.text).toContain("x-data");
+    expect(response.text).toContain("x-text=\"content.length\"");
   });
 
   it("creates a comment via HTMX without a full page reload", async () => {
@@ -54,6 +56,8 @@ describe("Event comments routes", () => {
     expect(response.status).toBe(200);
     expect(response.text).toContain("Can beginners join, or is prior experience expected?");
     expect(response.text).toContain("Comments");
+    expect(response.text).toContain("visible = true");
+    expect(response.text).toContain("transition duration-300 ease-out");
   });
 
   it("lets an author delete their own comment through HTMX", async () => {
