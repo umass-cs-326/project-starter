@@ -2,21 +2,28 @@
   const containerId = `rsvp-toggle-${event.id}`;
   const status = event.viewerRsvpStatus ?? null;
   const canToggle = Boolean(event.canToggleRsvp);
+  const shouldAnimate = typeof animateOnLoad === "boolean" ? animateOnLoad : false;
 
   let badgeText = "Not RSVPed";
   let badgeClasses = "bg-slate-200 text-slate-700";
   let buttonText = "RSVP";
+  let buttonClasses =
+    "border-blue-600 bg-blue-600 text-white shadow-lg shadow-blue-600/20 hover:-translate-y-0.5 hover:bg-blue-700 active:translate-y-0 active:bg-blue-800";
 
   if (status === "going") {
     badgeText = "Going";
     badgeClasses = "bg-emerald-100 text-emerald-700";
     buttonText = "Cancel RSVP";
+    buttonClasses =
+      "border-emerald-600 bg-emerald-600 text-white shadow-lg shadow-emerald-600/20 hover:-translate-y-0.5 hover:bg-emerald-700 active:translate-y-0 active:bg-emerald-800";
   } else if (status === "waitlisted") {
     badgeText = "Waitlisted";
     badgeClasses = "bg-amber-100 text-amber-700";
     buttonText = "Leave Waitlist";
+    buttonClasses =
+      "border-amber-500 bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 hover:-translate-y-0.5 hover:bg-amber-600 active:translate-y-0 active:bg-amber-700";
   } else if (status === "cancelled") {
-    badgeText = "Cancelled";
+    badgeText = "RSVP Cancelled";
     badgeClasses = "bg-slate-200 text-slate-700";
     buttonText = "RSVP Again";
   }
@@ -28,7 +35,10 @@
 
 <section
   id="<%= containerId %>"
-  class="rounded-xl border border-slate-200 bg-white p-4"
+  x-data="{ pulse: false, loading: false }"
+  x-init="if (<%= shouldAnimate ? 'true' : 'false' %>) { $nextTick(() => { setTimeout(() => { pulse = true; setTimeout(() => pulse = false, 700); }, 40); }); }"
+  :class="pulse ? 'scale-[1.03] ring-4 ring-sky-200/70 shadow-[0_18px_40px_-24px_rgba(14,165,233,0.45)]' : 'scale-100'"
+  class="rounded-2xl border border-slate-200 bg-white p-4 transition duration-500"
 >
   <% if (pageError) { %>
     <div class="mb-3">
@@ -36,14 +46,19 @@
     </div>
   <% } %>
 
-  <div class="flex items-start justify-between gap-3 flex-wrap">
+  <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
-      <p class="text-sm text-slate-500 mb-1">
+      <p class="mb-1 text-sm text-slate-500">
         <span class="font-medium text-slate-700"><%= event.attendeeCount %></span> going
-        ·
+        |
         <span class="font-medium text-slate-700"><%= event.waitlistCount %></span> waitlisted
       </p>
-      <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wide <%= badgeClasses %>">
+      <span
+        x-transition:enter="transition ease-out duration-250"
+        x-transition:enter-start="opacity-0 -translate-y-1"
+        x-transition:enter-end="opacity-100 translate-y-0"
+        class="inline-flex rounded-full px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.22em] <%= badgeClasses %>"
+      >
         <%= badgeText %>
       </span>
     </div>
@@ -54,17 +69,25 @@
       hx-post="/events/<%= event.id %>/rsvp-toggle"
       hx-target="#<%= containerId %>"
       hx-swap="outerHTML"
+      @htmx:before-request="loading = true"
+      @htmx:after-request="loading = false"
+      @htmx:response-error="loading = false"
       class="m-0"
     >
       <button
         type="submit"
-        class="px-3.5 py-2 rounded-lg text-sm font-medium border
+        :class="loading ? 'scale-[0.98] brightness-90 opacity-95' : ''"
+        :disabled="loading"
+        class="rounded-full border px-4 py-2.5 text-sm font-semibold transition duration-200
           <%= canToggle
-            ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
-            : 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' %>"
+            ? buttonClasses
+            : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400' %>"
         <%= canToggle ? "" : "disabled" %>
       >
-        <%= buttonText %>
+        <span class="inline-flex items-center gap-2">
+          <span class="h-2 w-2 rounded-full bg-white/80"></span>
+          <%= buttonText %>
+        </span>
       </button>
     </form>
   </div>

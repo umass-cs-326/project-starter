@@ -53,12 +53,12 @@ export interface IEventController {
   toggleRSVP(
     res: Response,
     eventId: number,
-    currentUser: IAuthenticatedUserSession
+    currentUser: IAuthenticatedUserSession,
   ): Promise<void>;
     toggleRSVPInline(
     res: Response,
     eventId: number,
-    currentUser: IAuthenticatedUserSession
+    currentUser: IAuthenticatedUserSession,
   ): Promise<void>;
   showArchivePage(
     res: Response,
@@ -185,6 +185,7 @@ class EventController implements IEventController {
       layout: false,
       event: eventResult.value,
       pageError,
+      animateOnLoad: true,
     });
   }
 
