@@ -37,6 +37,12 @@
               entry.rsvpStatus === "waitlisted"
                 ? "bg-amber-100 text-amber-800 ring-amber-200"
                 : "bg-blue-100 text-blue-700 ring-blue-200";
+            const attendeeCount = Number.isFinite(entry.event.attendeeCount)
+              ? entry.event.attendeeCount
+              : 0;
+            const waitlistCount = Number.isFinite(entry.event.waitlistCount)
+              ? entry.event.waitlistCount
+              : 0;
           %>
           <section class="rounded-xl border border-slate-200 bg-slate-50 p-4 transition hover:border-blue-200 hover:bg-white">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -46,9 +52,9 @@
                   <p class="mb-0"><%= entry.event.location %></p>
                   <p class="mb-0"><%= entry.event.startDateTime.toLocaleString() %></p>
                   <p class="mb-0">
-                    <span class="font-medium text-slate-700"><%= entry.event.attendeeCount %></span> going
+                    <span class="font-medium text-slate-700"><%= attendeeCount %></span> going
                     |
-                    <span class="font-medium text-slate-700"><%= entry.event.waitlistCount %></span> waitlisted
+                    <span class="font-medium text-slate-700"><%= waitlistCount %></span> waitlisted
                   </p>
                 </div>
               </div>
@@ -133,6 +139,12 @@
               historyLabel === "cancelled"
                 ? "bg-rose-100 text-rose-700 ring-rose-200"
                 : "bg-slate-200 text-slate-700 ring-slate-300";
+            const attendeeCount = Number.isFinite(entry.event.attendeeCount)
+              ? entry.event.attendeeCount
+              : 0;
+            const waitlistCount = Number.isFinite(entry.event.waitlistCount)
+              ? entry.event.waitlistCount
+              : 0;
           %>
           <section class="rounded-xl border border-slate-200 bg-slate-50 p-4">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -142,9 +154,9 @@
                   <p class="mb-0"><%= entry.event.location %></p>
                   <p class="mb-0"><%= entry.event.startDateTime.toLocaleString() %></p>
                   <p class="mb-0">
-                    <span class="font-medium text-slate-700"><%= entry.event.attendeeCount %></span> going
+                    <span class="font-medium text-slate-700"><%= attendeeCount %></span> going
                     |
-                    <span class="font-medium text-slate-700"><%= entry.event.waitlistCount %></span> waitlisted
+                    <span class="font-medium text-slate-700"><%= waitlistCount %></span> waitlisted
                   </p>
                 </div>
               </div>
