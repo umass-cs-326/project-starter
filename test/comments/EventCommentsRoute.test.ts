@@ -37,6 +37,8 @@ describe("Event comments routes", () => {
     expect(response.status).toBe(200);
     expect(response.text).toContain("Spring Hack Night");
     expect(response.text).toContain("Comments");
+    expect(response.text).toContain("x-data");
+    expect(response.text).toContain("x-text=\"content.length\"");
   });
 
   it("creates a comment via HTMX without a full page reload", async () => {

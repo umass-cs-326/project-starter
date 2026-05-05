@@ -20,6 +20,8 @@
     <% } %>
 
     <form
+      x-data="{ content: '', max: 280 }"
+      x-init="content = $refs.commentInput.value"
       method="post"
       action="/events/<%= event.id %>/comments"
       hx-post="/events/<%= event.id %>/comments"
@@ -30,6 +32,8 @@
       <label class="mb-2 block text-sm font-semibold text-slate-700" for="comment-content">Add a comment</label>
       <textarea
         id="comment-content"
+        x-ref="commentInput"
+        x-model="content"
         name="content"
         rows="3"
         maxlength="280"
@@ -37,7 +41,12 @@
         placeholder="Share a question, update, or note about this event."
       ><%= commentValue %></textarea>
       <div class="mt-3 flex items-center justify-between gap-3 flex-wrap">
-        <p class="text-xs text-slate-500 mb-0">Comments appear in chronological order.</p>
+        <p
+          class="text-xs mb-0"
+          x-bind:class="content.length > max - 30 ? 'text-amber-700' : 'text-slate-500'"
+        >
+          <span x-text="content.length"></span> / <span x-text="max"></span> characters
+        </p>
         <button
           type="submit"
           class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
