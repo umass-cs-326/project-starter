@@ -5,18 +5,37 @@ import { CreateInMemoryUserRepository } from "./auth/InMemoryUserRepository";
 import { CreatePasswordHasher } from "./auth/PasswordHasher";
 import { CreateApp } from "./app";
 import type { IApp } from "./contracts";
-import { CreateLoggingService } from "./service/LoggingService";
-import type { ILoggingService } from "./service/LoggingService";
 
-export function createComposedApp(logger?: ILoggingService): IApp {
+import { CreateEventController } from "./controller/EventController";
+
+import { CreateEventRepository, IEventRepository } from "./repository/EventRepository";
+import { CreateRSVPRepository, IRSVPRepository } from "./repository/RSVPRepository";
+
+import { CreateLoggingService, ILoggingService } from "./service/LoggingService";
+import { CreateEventService } from "./service/EventService";
+
+export function createComposedApp(logger?: ILoggingService, eventRepository?: IEventRepository, rsvpRepository?: IRSVPRepository): IApp {
   const resolvedLogger = logger ?? CreateLoggingService();
 
-  // Authentication & authorization wiring
   const authUsers = CreateInMemoryUserRepository();
   const passwordHasher = CreatePasswordHasher();
   const authService = CreateAuthService(authUsers, passwordHasher);
   const adminUserService = CreateAdminUserService(authUsers, passwordHasher);
-  const authController = CreateAuthController(authService, adminUserService, resolvedLogger);
+  const authController = CreateAuthController(
+    authService,
+    adminUserService,
+    resolvedLogger,
+  );
 
-  return CreateApp(authController, resolvedLogger);
+  const eventRepo = eventRepository ?? CreateEventRepository();
+  const rsvpRepo = rsvpRepository ?? CreateRSVPRepository();
+
+  const eventService = CreateEventService(eventRepo, rsvpRepo);
+  const eventController = CreateEventController(
+    eventService,
+    resolvedLogger,
+  );
+
+
+  return CreateApp(authController, eventController, resolvedLogger);
 }
