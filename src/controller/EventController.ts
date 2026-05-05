@@ -185,6 +185,7 @@ class EventController implements IEventController {
       layout: false,
       event: eventResult.value,
       pageError,
+      animateOnLoad: true,
     });
   }
 
