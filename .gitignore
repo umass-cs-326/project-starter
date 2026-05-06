@@ -79,15 +79,6 @@ web_modules/
 # Prisma local database files
 prisma/*.db
 prisma/*.db-journal
-prisma/test/*.db
-*.db
-
-
-
-
-
-
-prisma/**/*.db
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
