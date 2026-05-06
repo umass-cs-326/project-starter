@@ -7,8 +7,19 @@
   <%- include("../partials/error", { message: pageError }) %>
 <% } %>
 
-<section class="max-w-3xl mx-auto p-4 sm:p-6 border border-slate-200 rounded-2xl bg-gradient-to-b from-slate-50 via-white to-slate-100 shadow-lg">
-  <form class="grid gap-5" method="post" action="/events/<%= eventId %>">
+<section
+  class="max-w-3xl mx-auto p-4 sm:p-6 border border-slate-200 rounded-2xl bg-gradient-to-b from-slate-50 via-white to-slate-100 shadow-lg"
+  x-data="{ dirty: false }"
+  x-init="window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = '' } })"
+>
+  <form
+    class="grid gap-5"
+    method="post"
+    action="/events/<%= eventId %>"
+    @input="dirty = true"
+    @change="dirty = true"
+    @submit="dirty = false"
+  >
 
     <div class="grid gap-1.5">
       <label for="title" class="text-sm font-medium">Title <span class="text-red-500">*</span></label>
@@ -110,7 +121,7 @@
       </div>
     </div>
 
-    <div class="flex flex-col sm:flex-row gap-3 pt-2">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-3 pt-2">
       <button
         type="submit"
         class="px-5 py-2.5 rounded-lg bg-blue-600 text-white font-medium cursor-pointer hover:bg-blue-700 w-full sm:w-auto"
@@ -119,10 +130,12 @@
       </button>
       <a
         href="/home"
+        @click="if (dirty && !confirm('You have unsaved changes. Leave without saving?')) $event.preventDefault()"
         class="px-5 py-2.5 rounded-lg bg-white text-slate-700 border border-slate-200 font-medium no-underline hover:bg-slate-50 w-full sm:w-auto text-center"
       >
         Cancel
       </a>
+      <span x-show="dirty" x-cloak class="text-xs text-amber-600 font-medium sm:ml-1">Unsaved changes</span>
     </div>
 
   </form>
