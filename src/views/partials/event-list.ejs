@@ -1,0 +1,27 @@
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="event-list-content">
+    <% if (!events || events.length === 0) { %>
+      <div class="col-span-full text-center py-12 bg-white rounded-xl border border-slate-200 border-dashed">
+        <p class="text-slate-500">No events found matching your criteria.</p>
+      </div>
+    <% } else { %>
+      <% events.forEach(event => { %>
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          
+          <div>
+            <h3 class="text-lg font-bold text-slate-900"><%= event.title %></h3>
+            <p class="text-sm text-slate-500 mt-1 flex items-center flex-wrap gap-2">
+              <span class="inline-block bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wide">
+                <%= event.category || 'Event' %>
+              </span>
+              <span><%= new Date(event.date).toLocaleDateString() %></span>
+            </p>
+          </div>
+  
+          <a href="/events/<%= event.id %>" class="shrink-0 w-full sm:w-auto text-center px-4 py-2 bg-blue-50 text-blue-600 text-sm font-medium rounded-lg hover:bg-blue-100 transition-colors">
+            View Details
+          </a>
+  
+        </div>
+      <% }) %>
+    <% } %>
+  </div>
