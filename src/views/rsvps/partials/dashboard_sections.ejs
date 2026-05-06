@@ -5,88 +5,164 @@
     </div>
   <% } %>
 
-  <article class="p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
-    <div class="mb-4">
-      <h2 class="text-xl font-semibold text-slate-900">Upcoming</h2>
-      <p class="text-slate-500 text-sm">
-        Events you are attending or waiting on.
-      </p>
+  <article class="overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-lg">
+    <div class="border-b border-blue-100 bg-blue-50/70 px-5 py-4 sm:px-6">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wide text-blue-700 mb-1">Active RSVPs</p>
+          <h2 class="text-xl font-semibold text-slate-900">Upcoming</h2>
+          <p class="text-slate-500 text-sm mb-0">
+            Events you are attending or waiting on.
+          </p>
+        </div>
+        <span class="shrink-0 rounded-full bg-white px-3 py-1 text-sm font-semibold text-blue-700 ring-1 ring-blue-100">
+          <%= upcoming.length %>
+        </span>
+      </div>
     </div>
 
-    <% if (upcoming.length === 0) { %>
-      <p class="text-slate-500 mb-0">You do not have any upcoming RSVPs yet.</p>
-    <% } else { %>
-      <div class="grid gap-4">
+    <div class="p-5 sm:p-6">
+      <% if (upcoming.length === 0) { %>
+        <div class="rounded-xl border border-dashed border-blue-200 bg-blue-50/40 px-4 py-6 text-center">
+          <p class="font-medium text-slate-700 mb-1">No upcoming RSVPs yet.</p>
+          <p class="text-slate-500 text-sm mb-0">Events you join from Browse Events will appear here.</p>
+        </div>
+      <% } else { %>
+        <div class="grid gap-4">
         <% upcoming.forEach((entry) => { %>
           <%
             const actionLabel =
               entry.rsvpStatus === "waitlisted" ? "Leave Waitlist" : "Cancel RSVP";
+            const statusClasses =
+              entry.rsvpStatus === "waitlisted"
+                ? "bg-amber-100 text-amber-800 ring-amber-200"
+                : "bg-blue-100 text-blue-700 ring-blue-200";
           %>
-          <section class="rounded-xl border border-slate-200 p-4 bg-slate-50">
-            <div class="flex items-start justify-between gap-3">
-              <div>
+          <section class="rounded-xl border border-slate-200 bg-slate-50 p-4 transition hover:border-blue-200 hover:bg-white">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div class="min-w-0">
                 <h3 class="text-lg font-semibold text-slate-900 mb-1"><%= entry.event.title %></h3>
-                <p class="text-slate-500 text-sm mb-1"><%= entry.event.location %></p>
-                <p class="text-slate-500 text-sm mb-0">
-                  <%= entry.event.startDateTime.toLocaleString() %>
-                </p>
+                <div class="grid gap-1 text-sm text-slate-500">
+                  <p class="mb-0"><%= entry.event.location %></p>
+                  <p class="mb-0"><%= entry.event.startDateTime.toLocaleString() %></p>
+                </div>
               </div>
-              <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 uppercase tracking-wide">
-                <%= entry.rsvpStatus %>
-              </span>
+              <div class="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end">
+                <span class="w-fit rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 <%= statusClasses %>">
+                  <%= entry.rsvpStatus %>
+                </span>
+                <a
+                  href="/events/<%= entry.event.id %>"
+                  class="text-blue-700 no-underline hover:underline text-sm font-medium"
+                >
+                  View Event
+                </a>
+              </div>
             </div>
             <p class="text-slate-600 text-sm mt-3 mb-3"><%= entry.event.description %></p>
             <form
+              x-data="{ confirming: false }"
               method="post"
               action="/my-rsvps/<%= entry.event.id %>/cancel"
               hx-post="/events/<%= entry.event.id %>/rsvp-toggle"
               hx-target="#rsvp-dashboard-sections"
               hx-swap="outerHTML"
-              class="m-0"
+              class="m-0 border-t border-slate-200 pt-3"
             >
               <button
-                type="submit"
-                class="px-3.5 py-2 rounded-lg bg-white text-rose-700 border border-rose-200 cursor-pointer hover:bg-rose-50 text-sm font-medium"
+                type="button"
+                x-show="!confirming"
+                x-on:click="confirming = true"
+                class="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-white px-3.5 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50"
               >
                 <%= actionLabel %>
               </button>
+              <div x-cloak x-show="confirming" class="flex flex-col gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <p class="text-sm font-medium text-rose-800 mb-0">
+                  Are you sure you want to <%= entry.rsvpStatus === "waitlisted" ? "leave the waitlist" : "cancel this RSVP" %>?
+                </p>
+                <div class="flex gap-2">
+                  <button
+                    type="button"
+                    x-on:click="confirming = false"
+                    class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Keep
+                  </button>
+                  <button
+                    type="submit"
+                    class="rounded-lg border border-rose-700 bg-rose-700 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-800"
+                  >
+                    Confirm
+                  </button>
+                </div>
+              </div>
             </form>
           </section>
         <% }) %>
-      </div>
-    <% } %>
+        </div>
+      <% } %>
+    </div>
   </article>
 
-  <article class="p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
-    <div class="mb-4">
-      <h2 class="text-xl font-semibold text-slate-900">Past And Cancelled</h2>
-      <p class="text-slate-500 text-sm">
-        Previous events and RSVPs that are no longer active.
-      </p>
+  <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+    <div class="border-b border-slate-200 bg-slate-100/80 px-5 py-4 sm:px-6">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">RSVP History</p>
+          <h2 class="text-xl font-semibold text-slate-900">Past And Cancelled</h2>
+          <p class="text-slate-500 text-sm mb-0">
+            Previous events and RSVPs that are no longer active.
+          </p>
+        </div>
+        <span class="shrink-0 rounded-full bg-white px-3 py-1 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">
+          <%= history.length %>
+        </span>
+      </div>
     </div>
 
-    <% if (history.length === 0) { %>
-      <p class="text-slate-500 mb-0">Your past and cancelled RSVPs will appear here.</p>
-    <% } else { %>
-      <div class="grid gap-4">
+    <div class="p-5 sm:p-6">
+      <% if (history.length === 0) { %>
+        <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center">
+          <p class="font-medium text-slate-700 mb-1">No RSVP history yet.</p>
+          <p class="text-slate-500 text-sm mb-0">Past and cancelled RSVPs will collect here over time.</p>
+        </div>
+      <% } else { %>
+        <div class="grid gap-4">
         <% history.forEach((entry) => { %>
-          <section class="rounded-xl border border-slate-200 p-4 bg-slate-50">
-            <div class="flex items-start justify-between gap-3">
-              <div>
+          <%
+            const historyLabel = entry.rsvpStatus === "cancelled" ? "cancelled" : entry.event.status;
+            const historyClasses =
+              historyLabel === "cancelled"
+                ? "bg-rose-100 text-rose-700 ring-rose-200"
+                : "bg-slate-200 text-slate-700 ring-slate-300";
+          %>
+          <section class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div class="min-w-0">
                 <h3 class="text-lg font-semibold text-slate-900 mb-1"><%= entry.event.title %></h3>
-                <p class="text-slate-500 text-sm mb-1"><%= entry.event.location %></p>
-                <p class="text-slate-500 text-sm mb-0">
-                  <%= entry.event.startDateTime.toLocaleString() %>
-                </p>
+                <div class="grid gap-1 text-sm text-slate-500">
+                  <p class="mb-0"><%= entry.event.location %></p>
+                  <p class="mb-0"><%= entry.event.startDateTime.toLocaleString() %></p>
+                </div>
               </div>
-              <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-200 text-slate-700 uppercase tracking-wide">
-                <%= entry.rsvpStatus === "cancelled" ? "cancelled" : entry.event.status %>
-              </span>
+              <div class="flex shrink-0 items-center gap-2 sm:flex-col sm:items-end">
+                <span class="w-fit rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 <%= historyClasses %>">
+                  <%= historyLabel %>
+                </span>
+                <a
+                  href="/events/<%= entry.event.id %>"
+                  class="text-blue-700 no-underline hover:underline text-sm font-medium"
+                >
+                  View Event
+                </a>
+              </div>
             </div>
             <p class="text-slate-600 text-sm mt-3 mb-0"><%= entry.event.description %></p>
           </section>
         <% }) %>
-      </div>
-    <% } %>
+        </div>
+      <% } %>
+    </div>
   </article>
 </section>

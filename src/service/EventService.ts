@@ -21,7 +21,7 @@ export interface IEventService {
         actor: { userId: string; role: UserRole },
     ): Promise<Result<IEvent, EventError>>;
     searchEvents(query: string): Promise<Result<IEvent[], EventError>>;
-    getArchivedEvents(category?: string): Promise<Result<IEvent[], EventError>>;
+    getArchivedEvents(categories?: string | string[]): Promise<Result<IEvent[], EventError>>;
     archiveExpiredEvents(now?: Date): Promise<Result<number, EventError>>;
     deleteEvent(id: number): Promise<Result<void, EventError>>;
     updateEvent(
@@ -30,6 +30,20 @@ export interface IEventService {
         actingUserId: string,
         actingUserRole: UserRole,
     ): Promise<Result<void, EventError>>;
+}
+
+function normalizeArchiveCategories(categories?: string | string[]): string[] {
+    return Array.from(
+        new Set(
+            (Array.isArray(categories)
+                ? categories
+                : typeof categories === "string"
+                  ? [categories]
+                  : [])
+                .map((category) => String(category ?? "").trim().toLowerCase())
+                .filter((category) => category.length > 0),
+        ),
+    );
 }
 
 function validateEventFields(data: CreateEventInput): EventError | null {
@@ -238,7 +252,7 @@ export class EventService implements IEventService {
     }
 
     async getArchivedEvents(
-        category?: string,
+        categories?: string | string[],
     ): Promise<Result<IEvent[], EventError>> {
         const archiveResult = await this.archiveExpiredEvents();
         if (archiveResult.ok === false) {
@@ -250,13 +264,11 @@ export class EventService implements IEventService {
             return Err(result.value);
         }
 
-        const normalizedCategory = String(category ?? "")
-            .trim()
-            .toLowerCase();
+        const normalizedCategories = normalizeArchiveCategories(categories);
 
-        const filtered = normalizedCategory
+        const filtered = normalizedCategories.length > 0
             ? result.value.filter(
-                  (event) => event.category === normalizedCategory,
+                  (event) => normalizedCategories.includes(event.category),
               )
             : result.value;
 
