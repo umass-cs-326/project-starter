@@ -71,9 +71,30 @@
   </div>
 
   <div class="mt-6 grid gap-3 lg:grid-cols-3">
-    <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-500">
-      <!-- Feature 5: organizer publish/cancel controls go here -->
-      Organizer controls placeholder
+    <% const canEditEvent = session?.authenticatedUser && (
+      session.authenticatedUser.role === "admin" ||
+      (session.authenticatedUser.role === "staff" && session.authenticatedUser.userId === event.organizerId)
+    ); %>
+    <% const eventCanBeEdited = event.status !== "cancelled" && event.status !== "past"; %>
+
+    <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+      <p class="mb-2 font-medium text-slate-700">Organizer Controls</p>
+
+      <% if (canEditEvent && eventCanBeEdited) { %>
+        <a
+          href="/events/<%= event.id %>/edit"
+          class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-blue-700 no-underline hover:bg-blue-50"
+        >
+          Edit Event
+        </a>
+        <p class="mt-3 text-xs text-slate-500">
+          Staff can edit only events they organized. Admins can edit any event.
+        </p>
+      <% } else if (canEditEvent && !eventCanBeEdited) { %>
+        <p class="text-slate-500">This event can no longer be edited.</p>
+      <% } else { %>
+        <p class="text-slate-500">Only the organizer or an admin can edit this event.</p>
+      <% } %>
     </div>
     <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
       <%- include("partials/rsvp-toggle", {
