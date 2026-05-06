@@ -23,7 +23,7 @@
       />
     </div>
 
-    <div class="grid gap-1.5">
+    <div class="grid gap-1.5" x-data="{ len: <%= (formValues.description || '').length %> }">
       <label for="description" class="text-sm font-medium">Description <span class="text-red-500">*</span></label>
       <textarea
         id="description"
