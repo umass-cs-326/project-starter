@@ -41,10 +41,12 @@
             pageError: null
           }) %>
 
-          <%- include("saveButton", {
-            eventId: event.id,
-            status: (savedEventIds || []).includes(event.id) ? "saved" : "unsaved"
-          }) %>
+          <% if (session.authenticatedUser.role === "user") { %>
+            <%- include("saveButton", {
+              eventId: event.id,
+              status: (savedEventIds || []).includes(event.id) ? "saved" : "unsaved"
+            }) %>
+          <% } %>
         </div>
       </article>
     <% }) %>
