@@ -70,7 +70,7 @@
     </div>
   </div>
 
-  <div class="mt-6 grid gap-3 lg:grid-cols-3">
+  <div class="mt-6 grid gap-3 lg:grid-cols-2">
     <% const canEditEvent = session?.authenticatedUser && (
       session.authenticatedUser.role === "admin" ||
       (session.authenticatedUser.role === "staff" && session.authenticatedUser.userId === event.organizerId)
@@ -102,24 +102,51 @@
         pageError: null
       }) %>
     </div>
-    <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+    <div
+      class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 lg:col-span-2"
+      x-data="{ attendeeListOpen: false }"
+    >
       <!-- Feature 12: attendee list entry point -->
-      <p class="mb-2 font-medium text-slate-700">Attendee List</p>
-      <p class="mb-3 text-slate-500">View the grouped attendee list for this event without leaving the page.</p>
-      <button
-        hx-get="/events/<%= event.id %>/attendees"
-        hx-target="#attendee-list-container"
-        hx-swap="innerHTML"
-        class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50"
-        type="button"
-      >
-        View Attendee List
-      </button>
+      <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p class="mb-1 font-medium text-slate-700">Attendee List</p>
+          <p class="mb-0 text-slate-500">Reveal the grouped attendee list for this event without leaving the page.</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          hx-get="/events/<%= event.id %>/attendees"
+          hx-target="#attendee-list-container"
+          hx-swap="innerHTML"
+          x-on:click="attendeeListOpen = true"
+          class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-blue-700 transition hover:bg-blue-50"
+          type="button"
+          x-text="attendeeListOpen ? 'Refresh Attendee List' : 'View Attendee List'"
+        >
+          View Attendee List
+        </button>
+
+        <button
+          type="button"
+          x-show="attendeeListOpen"
+          x-cloak
+          x-on:click="attendeeListOpen = false"
+          class="text-sm font-semibold text-blue-700 transition hover:text-blue-800 hover:underline"
+        >
+          Hide
+        </button>
+      </div>
+
+      <div
+        id="attendee-list-container"
+        class="mt-5"
+        x-cloak
+        x-show="attendeeListOpen"
+        x-transition.opacity.duration.150ms
+      ></div>
     </div>
   </div>
 </section>
-
-<div id="attendee-list-container" class="mb-5"></div>
 
 <div
   id="comments-panel"
