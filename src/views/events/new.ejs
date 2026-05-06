@@ -32,7 +32,7 @@
       />
     </div>
 
-    <div class="grid gap-1.5">
+    <div class="grid gap-1.5" x-data="{ len: <%= (formValues.description || '').length %> }">
       <label for="description" class="text-sm font-medium">Description <span class="text-red-500">*</span></label>
       <textarea
         id="description"
@@ -41,7 +41,9 @@
         rows="4"
         placeholder="What is this event about?"
         class="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white focus:outline-2 focus:outline-blue-500/20 focus:border-blue-500 resize-y"
+        @input="len = $event.target.value.length"
       ><%= formValues.description %></textarea>
+      <p class="text-xs text-slate-400 text-left"><span x-text="len"></span> characters</p>
     </div>
 
     <div class="grid gap-1.5">
