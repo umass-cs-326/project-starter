@@ -1,0 +1,75 @@
+<div class="max-w-5xl mx-auto">
+
+  <div class="mb-6 p-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <h1 class="text-3xl font-bold text-slate-900 mb-2">
+      Saved Events
+    </h1>
+    <p class="text-slate-500">
+      Your personal collection of bookmarked events.
+    </p>
+  </div>
+
+  
+  <% if (events.length === 0) { %>
+    <div id="empty-state" class="p-6 rounded-2xl border border-slate-200 bg-white text-center text-slate-500">
+      You haven't saved any events yet.
+    </div>
+  <% } else { %>
+    <div id="empty-state" class="p-6 rounded-2xl border border-slate-200 bg-white text-center text-slate-500 hidden">
+      You haven't saved any events yet.
+    </div>
+  <% } %>
+
+  <div class="space-y-4">
+    <% events.forEach(event => { %>
+
+      <div id="saved-event-<%= event.id %>"
+        class="p-5 rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md transition">
+
+        <div class="flex items-start justify-between gap-4">
+
+          <div>
+            <h2 class="text-lg font-semibold text-slate-900">
+              <%= event.title %>
+            </h2>
+
+            <p class="text-slate-500 text-sm">
+              <%= event.location %>
+            </p>
+
+            <p class="text-slate-600 mt-1">
+              <%= event.description %>
+            </p>
+
+            <p class="text-xs text-slate-400 mt-2">
+              <%= new Date(event.startDateTime).toLocaleString() %>
+            </p>
+          </div>
+
+          <div class="flex flex-col items-end gap-2">
+
+            <a 
+              href="/events/<%= event.id %>" 
+              class="text-blue-700 font-medium hover:underline text-sm"
+            >
+              View Event
+            </a>
+
+            <button
+            hx-post="/events/<%= event.id %>/save"
+            hx-target="#saved-event-<%= event.id %>"
+            hx-swap="delete"
+            class="text-xs text-red-600 hover:underline"
+          >
+            Remove
+          </button>
+          </div>
+
+        </div>
+
+      </div>
+
+    <% }) %>
+  </div>
+
+</div>

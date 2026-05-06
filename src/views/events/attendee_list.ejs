@@ -1,0 +1,85 @@
+<div class="w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+  <div class="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+    <div>
+      <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-blue-700">Organizer View</p>
+      <h2 class="mb-1 text-xl font-bold text-slate-950">Attendee List</h2>
+      <p class="mb-0 text-sm text-slate-500">
+        Grouped by RSVP status for event <span class="font-medium text-slate-700">#<%= eventId %></span>
+      </p>
+    </div>
+    <div class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+      <%= attendeeList.attending.length + attendeeList.waitlisted.length + attendeeList.cancelled.length %> total RSVP<%= attendeeList.attending.length + attendeeList.waitlisted.length + attendeeList.cancelled.length === 1 ? "" : "s" %>
+    </div>
+  </div>
+
+  <div class="grid gap-4 md:grid-cols-3">
+    <section class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 shadow-sm">
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-emerald-950">Attending</h3>
+          <p class="mt-1 text-sm text-emerald-700"><%= attendeeList.attending.length %> attendee<%= attendeeList.attending.length === 1 ? "" : "s" %></p>
+        </div>
+        <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-emerald-700 shadow-sm"><%= attendeeList.attending.length %></span>
+      </div>
+
+      <% if (attendeeList.attending.length === 0) { %>
+        <p class="rounded-xl border border-dashed border-emerald-200 bg-white/70 px-4 py-3 text-sm text-emerald-700">No attendees are currently marked as going.</p>
+      <% } else { %>
+        <ul class="space-y-3">
+          <% attendeeList.attending.forEach((attendee) => { %>
+            <li class="rounded-xl border border-emerald-100 bg-white px-4 py-3 shadow-sm">
+              <p class="font-semibold text-slate-950"><%= attendee.displayName %></p>
+              <p class="mt-1 text-xs text-slate-500">RSVPed at <%= attendee.rsvpedAt.toLocaleString() %></p>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+
+    <section class="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-sm">
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-amber-950">Waitlisted</h3>
+          <p class="mt-1 text-sm text-amber-700"><%= attendeeList.waitlisted.length %> attendee<%= attendeeList.waitlisted.length === 1 ? "" : "s" %></p>
+        </div>
+        <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-amber-700 shadow-sm"><%= attendeeList.waitlisted.length %></span>
+      </div>
+
+      <% if (attendeeList.waitlisted.length === 0) { %>
+        <p class="rounded-xl border border-dashed border-amber-200 bg-white/70 px-4 py-3 text-sm text-amber-700">No attendees are currently on the waitlist.</p>
+      <% } else { %>
+        <ul class="space-y-3">
+          <% attendeeList.waitlisted.forEach((attendee) => { %>
+            <li class="rounded-xl border border-amber-100 bg-white px-4 py-3 shadow-sm">
+              <p class="font-semibold text-slate-950"><%= attendee.displayName %></p>
+              <p class="mt-1 text-xs text-slate-500">RSVPed at <%= attendee.rsvpedAt.toLocaleString() %></p>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+
+    <section class="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 shadow-sm">
+      <div class="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-rose-950">Cancelled</h3>
+          <p class="mt-1 text-sm text-rose-700"><%= attendeeList.cancelled.length %> attendee<%= attendeeList.cancelled.length === 1 ? "" : "s" %></p>
+        </div>
+        <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-rose-700 shadow-sm"><%= attendeeList.cancelled.length %></span>
+      </div>
+
+      <% if (attendeeList.cancelled.length === 0) { %>
+        <p class="rounded-xl border border-dashed border-rose-200 bg-white/70 px-4 py-3 text-sm text-rose-700">No cancelled RSVPs for this event.</p>
+      <% } else { %>
+        <ul class="space-y-3">
+          <% attendeeList.cancelled.forEach((attendee) => { %>
+            <li class="rounded-xl border border-rose-100 bg-white px-4 py-3 shadow-sm">
+              <p class="font-semibold text-slate-950"><%= attendee.displayName %></p>
+              <p class="mt-1 text-xs text-slate-500">RSVPed at <%= attendee.rsvpedAt.toLocaleString() %></p>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+  </div>
+</div>
