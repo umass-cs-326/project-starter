@@ -1,0 +1,23 @@
+<section class="mb-6 rounded-[2rem] border border-slate-300/70 bg-[linear-gradient(180deg,_rgba(241,245,249,0.96)_0%,_rgba(226,232,240,0.82)_100%)] p-6 shadow-[0_24px_70px_-45px_rgba(15,23,42,0.5)] sm:p-8">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <p class="mb-2 text-sm font-semibold uppercase tracking-[0.22em] text-slate-500">Archive</p>
+      <h1 class="mb-2 text-3xl font-black tracking-tight text-slate-800 sm:text-4xl">Archived Events</h1>
+      <p class="mb-0 max-w-2xl text-sm text-slate-500 sm:text-base">
+        Browse past and cancelled events that are no longer accepting RSVPs.
+      </p>
+    </div>
+    <a
+      href="/home"
+      class="rounded-full border border-slate-300 bg-white/90 px-4 py-2.5 text-sm font-semibold text-slate-700 no-underline transition hover:bg-white"
+    >
+      Back to Home
+    </a>
+  </div>
+</section>
+
+<% if (pageError) { %>
+  <%- include("../partials/error", { message: pageError }) %>
+<% } %>
+
+<%- include("partials/archive-browser", { events, categories, selectedCategories }) %>

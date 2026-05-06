@@ -1,0 +1,107 @@
+<section id="comments-panel" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
+  <div class="border-b border-blue-100 bg-blue-50/70 px-5 py-4 sm:px-6">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-blue-700 mb-1">Event Discussion</p>
+        <h2 class="text-xl font-semibold text-slate-900">Comments</h2>
+        <p class="text-slate-500 text-sm mb-0">Ask a question or leave a note for this event.</p>
+      </div>
+      <span class="shrink-0 rounded-full bg-white px-3 py-1 text-sm font-semibold text-blue-700 ring-1 ring-blue-100">
+        <%= comments.length %>
+      </span>
+    </div>
+  </div>
+
+  <div class="p-5 sm:p-6">
+    <% if (pageError) { %>
+      <div class="mb-4">
+        <%- include("../../partials/error", { message: pageError }) %>
+      </div>
+    <% } %>
+
+    <form
+      x-data="{ content: '', max: 280 }"
+      x-init="content = $refs.commentInput.value"
+      method="post"
+      action="/events/<%= event.id %>/comments"
+      hx-post="/events/<%= event.id %>/comments"
+      hx-target="#comments-panel"
+      hx-swap="outerHTML"
+      class="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4"
+    >
+      <label class="mb-2 block text-sm font-semibold text-slate-700" for="comment-content">Add a comment</label>
+      <textarea
+        id="comment-content"
+        x-ref="commentInput"
+        x-model="content"
+        name="content"
+        rows="3"
+        maxlength="280"
+        class="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+        placeholder="Share a question, update, or note about this event."
+      ><%= commentValue %></textarea>
+      <div class="mt-3 flex items-center justify-between gap-3 flex-wrap">
+        <p
+          class="text-xs mb-0"
+          x-bind:class="content.length > max - 30 ? 'text-amber-700' : 'text-slate-500'"
+        >
+          <span x-text="content.length"></span> / <span x-text="max"></span> characters
+        </p>
+        <button
+          type="submit"
+          class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+        >
+          Post Comment
+        </button>
+      </div>
+    </form>
+
+    <% if (comments.length === 0) { %>
+      <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center">
+        <p class="font-medium text-slate-700 mb-1">No comments yet.</p>
+        <p class="text-slate-500 text-sm mb-0">Start the conversation with a question or note.</p>
+      </div>
+    <% } else { %>
+      <div class="grid gap-4">
+        <% comments.forEach((comment) => { %>
+          <article
+            x-data="{ visible: false }"
+            x-init="$nextTick(() => { requestAnimationFrame(() => { visible = true; }); })"
+            x-bind:class="visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'"
+            class="rounded-xl border border-slate-200 bg-slate-50 p-4 transition duration-300 ease-out"
+          >
+            <div class="flex items-start justify-between gap-4">
+              <div class="flex min-w-0 gap-3">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold uppercase text-blue-700">
+                  <%= comment.authorDisplayName.charAt(0) %>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-slate-900 mb-1"><%= comment.authorDisplayName %></p>
+                  <p class="text-xs text-slate-500 mb-0"><%= formatRelativeTime(comment.createdAt) %></p>
+                </div>
+              </div>
+              <% if (comment.canDelete) { %>
+                <form
+                  method="post"
+                  action="/events/<%= event.id %>/comments/<%= comment.id %>/delete"
+                  hx-post="/events/<%= event.id %>/comments/<%= comment.id %>/delete"
+                  hx-target="#comments-panel"
+                  hx-swap="outerHTML"
+                  class="m-0 shrink-0"
+                >
+                  <button
+                    type="submit"
+                    class="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                  >
+                    Delete
+                  </button>
+                </form>
+              <% } %>
+            </div>
+            <p class="mt-3 mb-0 border-l-2 border-blue-100 pl-3 text-sm leading-6 text-slate-700"><%= comment.content %></p>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+</section>

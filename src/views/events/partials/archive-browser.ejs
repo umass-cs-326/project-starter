@@ -1,0 +1,75 @@
+<%
+  const activeChipClasses =
+    "bg-slate-800 text-white border-slate-800 shadow-[0_10px_24px_-18px_rgba(15,23,42,0.9)]";
+  const inactiveChipClasses =
+    "bg-white/80 text-slate-600 border-slate-400/80";
+%>
+
+<div
+  id="archive-browser"
+  x-data='{
+    selectedCategories: <%- JSON.stringify(selectedCategories || []) %>,
+    toggleCategory(category) {
+      if (this.selectedCategories.includes(category)) {
+        this.selectedCategories = this.selectedCategories.filter((value) => value !== category);
+      } else {
+        this.selectedCategories = [...this.selectedCategories, category];
+      }
+
+      this.$nextTick(() => this.$refs.archiveFilterForm.requestSubmit());
+    },
+    clearFilters() {
+      this.selectedCategories = [];
+      this.$nextTick(() => this.$refs.archiveFilterForm.requestSubmit());
+    }
+  }'
+>
+  <section class="mb-5 rounded-[2rem] border border-slate-300/70 bg-slate-100/90 p-6 shadow-[0_24px_70px_-45px_rgba(15,23,42,0.5)] sm:p-8">
+    <form
+      x-ref="archiveFilterForm"
+      method="GET"
+      action="/events/archive"
+      hx-get="/events/archive"
+      hx-target="#archive-browser"
+      hx-swap="outerHTML"
+      hx-push-url="true"
+      class="space-y-4"
+    >
+      <template x-for="category in selectedCategories" :key="category">
+        <input type="hidden" name="category" :value="category" />
+      </template>
+
+      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h2 class="text-lg font-bold tracking-tight text-slate-800">Filter the archive</h2>
+          <p class="text-sm text-slate-500">Use the control group below to focus on a specific event category.</p>
+        </div>
+        <button
+          x-cloak
+          x-show="selectedCategories.length > 0"
+          @click.prevent="clearFilters()"
+          type="button"
+          class="inline-flex items-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+        >
+          Clear Filters
+        </button>
+      </div>
+
+      <div class="flex flex-wrap gap-2 rounded-[1.5rem] border border-slate-300 bg-slate-200/70 p-2">
+        <% categories.forEach((category) => { %>
+          <% const isActive = (selectedCategories || []).includes(category); %>
+          <% const chipClasses = isActive ? activeChipClasses : inactiveChipClasses; %>
+          <button
+            type="button"
+            @click='toggleCategory(<%- JSON.stringify(category) %>)'
+            class="inline-flex min-w-[8.5rem] items-center justify-center rounded-full border px-4 py-2 text-center text-sm font-semibold capitalize leading-none transition active:scale-[0.98] <%= chipClasses %>"
+          >
+            <span class="block w-full text-center"><%= category %></span>
+          </button>
+        <% }) %>
+      </div>
+    </form>
+  </section>
+
+  <%- include("archive-list", { events }) %>
+</div>

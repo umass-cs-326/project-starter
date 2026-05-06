@@ -1,0 +1,37 @@
+<section id="archive-results" class="grid gap-4">
+  <% if (!events || events.length === 0) { %>
+    <article class="rounded-[1.75rem] border border-slate-300 bg-slate-100 p-8 text-center shadow-sm">
+      <p class="mb-0 text-slate-500">No archived events match this filter.</p>
+    </article>
+  <% } else { %>
+    <% events.forEach((event) => { %>
+      <article class="rounded-[1.75rem] border border-slate-300 bg-[linear-gradient(180deg,_rgba(241,245,249,0.95)_0%,_rgba(226,232,240,0.92)_100%)] p-5 text-slate-700 shadow-[0_20px_50px_-40px_rgba(15,23,42,0.7)]">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div class="mb-2 flex flex-wrap items-center gap-2">
+              <h2 class="mb-0 text-xl font-bold tracking-tight text-slate-800"><%= event.title %></h2>
+              <span class="rounded-full bg-slate-300 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-slate-700">
+                <%= event.status %>
+              </span>
+            </div>
+
+            <p class="mb-1 text-sm text-slate-500">
+              <%= event.location %> · <%= event.category %>
+            </p>
+            <p class="mb-3 text-sm text-slate-500">
+              Ended <%= event.endDateTime.toLocaleString() %>
+            </p>
+            <p class="mb-0 text-sm leading-6 text-slate-600"><%= event.description %></p>
+          </div>
+
+          <a
+            href="/events/<%= event.id %>"
+            class="inline-flex items-center rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 no-underline transition hover:border-slate-400 hover:bg-slate-50"
+          >
+            View Details
+          </a>
+        </div>
+      </article>
+    <% }) %>
+  <% } %>
+</section>
