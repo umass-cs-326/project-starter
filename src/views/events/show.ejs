@@ -167,15 +167,11 @@
   </div>
 </section>
 
-<div
-  id="comments-panel"
->
-  <%- include("partials/comments_panel", {
-    event,
-    comments,
-    currentUserId,
-    commentValue,
-    pageError,
-    formatRelativeTime
-  }) %>
-</div>
+<%- include("partials/comments_panel", {
+  event,
+  comments,
+  currentUserId,
+  commentValue,
+  pageError,
+  formatRelativeTime
+}) %>
