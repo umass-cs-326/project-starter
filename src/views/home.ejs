@@ -7,14 +7,7 @@
         Browse published events, search by keyword, and open the detail page for the full event info.
       </p>
     </div>
-
-    <div class="flex flex-wrap gap-3">
-      <a
-        href="/users/<%= session.authenticatedUser.userId %>/saved-events"
-        class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 no-underline shadow-sm transition hover:border-blue-200 hover:bg-blue-50"
-      >
-        Saved Events
-      </a>
+    
       <% if (session.authenticatedUser && session.authenticatedUser.role !== "user") { %>
         <a
           href="/events/new"
