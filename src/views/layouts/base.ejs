@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Project Starter</title>
+    <title>Events App</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
@@ -14,10 +14,10 @@
       <nav class="mb-6 flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white/90 px-4 py-4 shadow-sm backdrop-blur sm:flex-row sm:items-center sm:justify-between">
         <a
           href="<%= session?.authenticatedUser ? '/home' : '/login' %>"
-          class="inline-flex items-center gap-2.5 rounded-xl bg-slate-900 px-4 py-3 font-bold text-white no-underline shadow-sm transition hover:bg-slate-800"
+          class="inline-flex items-center gap-2.5 rounded-xl px-4 py-3 font-bold text-black no-underline shadow-sm transition hover:bg-blue-50"
         >
-          <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-blue-400 to-blue-600"></span>
-          Dashboard
+          <span class="w-2.5 h-2.5 text-slate-950 rounded-full bg-gradient-to-b from-blue-400 to-blue-600"></span>
+          Home
         </a>
         <div class="flex flex-wrap items-center gap-3 text-sm">
           <% if (session?.authenticatedUser) { %>
