@@ -19,52 +19,69 @@
   <% } %>
 
   <div class="mt-6 grid gap-4 lg:grid-cols-2">
-    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" x-data="{ open: true }">
-      <button type="button" class="mb-3 flex w-full items-center justify-between text-left" x-on:click="open = !open">
-        <span class="text-sm font-semibold uppercase tracking-wide text-slate-500">Event Details</span>
-        <span class="text-xs font-semibold text-blue-700" x-text="open ? 'Hide' : 'Show'"></span>
-      </button>
-      <dl class="space-y-3 text-sm" x-show="open" x-collapse>
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 class="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">Event Details</h2>
+      <dl class="space-y-4 text-sm">
         <div>
-          <dt class="font-medium text-slate-700">Description</dt>
-          <dd class="text-slate-600 mt-1"><%= event.description %></dd>
+          <dt class="font-semibold text-slate-800">Description</dt>
+          <dd class="mt-1 text-slate-600"><%= event.description %></dd>
         </div>
         <div>
-          <dt class="font-medium text-slate-700">Location</dt>
-          <dd class="text-slate-600 mt-1"><%= event.location %></dd>
+          <dt class="font-semibold text-slate-800">Location</dt>
+          <dd class="mt-1 text-slate-600"><%= event.location %></dd>
         </div>
         <div>
-          <dt class="font-medium text-slate-700">Category</dt>
-          <dd class="text-slate-600 mt-1"><%= event.category %></dd>
+          <dt class="font-semibold text-slate-800">Category</dt>
+          <dd class="mt-1 text-slate-600"><%= event.category %></dd>
         </div>
         <div>
-          <dt class="font-medium text-slate-700">Status</dt>
-          <dd class="text-slate-600 mt-1 capitalize"><%= event.status %></dd>
+          <dt class="font-semibold text-slate-800">Status</dt>
+          <dd class="mt-1 capitalize text-slate-600"><%= event.status %></dd>
         </div>
       </dl>
     </div>
 
-    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" x-data="{ open: true }">
-      <button type="button" class="mb-3 flex w-full items-center justify-between text-left" x-on:click="open = !open">
-        <span class="text-sm font-semibold uppercase tracking-wide text-slate-500">Scheduling</span>
-        <span class="text-xs font-semibold text-blue-700" x-text="open ? 'Hide' : 'Show'"></span>
-      </button>
-      <dl class="space-y-3 text-sm" x-show="open" x-collapse>
+    <div
+      class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      x-data="{
+        relativeLabel(dateString) {
+          const target = new Date(dateString);
+          const now = new Date();
+          const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          const startOfTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate());
+          const dayDifference = Math.round((startOfTarget - startOfToday) / 86400000);
+
+          if (dayDifference === 0) return 'today';
+          if (dayDifference === 1) return 'tomorrow';
+          if (dayDifference === -1) return 'yesterday';
+          if (dayDifference > 1) return `in ${dayDifference} days`;
+          return `${Math.abs(dayDifference)} days ago`;
+        }
+      }"
+    >
+      <h2 class="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">Scheduling</h2>
+      <dl class="space-y-4 text-sm">
         <div>
-          <dt class="font-medium text-slate-700">Starts</dt>
-          <dd class="text-slate-600 mt-1"><%= event.startDateTime.toLocaleString() %></dd>
+          <dt class="font-semibold text-slate-800">Starts</dt>
+          <dd class="mt-1 flex flex-wrap items-center gap-2 text-slate-600">
+            <time datetime="<%= event.startDateTime.toISOString() %>"><%= event.startDateTime.toLocaleString() %></time>
+            <span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700" x-text="relativeLabel('<%= event.startDateTime.toISOString() %>')"></span>
+          </dd>
         </div>
         <div>
-          <dt class="font-medium text-slate-700">Ends</dt>
-          <dd class="text-slate-600 mt-1"><%= event.endDateTime.toLocaleString() %></dd>
+          <dt class="font-semibold text-slate-800">Ends</dt>
+          <dd class="mt-1 flex flex-wrap items-center gap-2 text-slate-600">
+            <time datetime="<%= event.endDateTime.toISOString() %>"><%= event.endDateTime.toLocaleString() %></time>
+            <span class="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700" x-text="relativeLabel('<%= event.endDateTime.toISOString() %>')"></span>
+          </dd>
         </div>
         <div>
-          <dt class="font-medium text-slate-700">Organizer</dt>
-          <dd class="text-slate-600 mt-1"><%= event.organizerId %></dd>
+          <dt class="font-semibold text-slate-800">Organizer</dt>
+          <dd class="mt-1 text-slate-600"><%= event.organizerId %></dd>
         </div>
         <div>
-          <dt class="font-medium text-slate-700">Capacity</dt>
-          <dd class="text-slate-600 mt-1"><%= typeof event.capacity === "number" && event.capacity > 0 ? event.capacity : "No limit" %></dd>
+          <dt class="font-semibold text-slate-800">Capacity</dt>
+          <dd class="mt-1 text-slate-600"><%= typeof event.capacity === "number" && event.capacity > 0 ? event.capacity : "No limit" %></dd>
         </div>
       </dl>
     </div>
