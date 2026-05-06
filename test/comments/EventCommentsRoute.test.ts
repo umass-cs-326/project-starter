@@ -56,6 +56,7 @@ describe("Event comments routes", () => {
     expect(response.status).toBe(200);
     expect(response.text).toContain("Can beginners join, or is prior experience expected?");
     expect(response.text).toContain("Comments");
+    expect(response.text).toContain("id=\"comments-panel\"");
     expect(response.text).toContain("visible = true");
     expect(response.text).toContain("transition duration-300 ease-out");
   });
@@ -71,6 +72,7 @@ describe("Event comments routes", () => {
       .set("HX-Request", "true");
 
     expect(response.status).toBe(200);
+    expect(response.text).toContain("id=\"comments-panel\"");
     expect(response.text).not.toContain("Will there be time for team matching before we start coding?");
   });
 
