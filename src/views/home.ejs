@@ -1,3 +1,133 @@
+<h1>Event Dashboard</h1>
+
+<a href="/events/new">+ Create Event</a>
+
+<hr />
+
+<h2>All Events</h2>
+
+<form
+  id="event-filter-form"
+  x-data="{
+    category: '<%= filters?.category || "" %>',
+    date: '<%= filters?.date || "" %>',
+    get hasFilters() {
+      return this.category.trim() !== '' || this.date.trim() !== ''
+    }
+  }"
+  action="/home"
+  method="GET"
+  hx-get="/home"
+  hx-target="#event-list"
+  hx-swap="innerHTML"
+  hx-push-url="true"
+  class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+>
+  <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div class="grid flex-1 gap-4 sm:grid-cols-2">
+      <div>
+        <label for="category" class="mb-2 block text-sm font-semibold text-slate-700">
+          Category
+        </label>
+        <input
+          type="text"
+          id="category"
+          name="category"
+          x-model="category"
+          value="<%= filters?.category || '' %>"
+          placeholder="All categories"
+          hx-trigger="keyup changed delay:300ms"
+          hx-include="#event-filter-form"
+          class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+        />
+      </div>
+
+      <div>
+        <label for="date" class="mb-2 block text-sm font-semibold text-slate-700">
+          Timeframe
+        </label>
+        <select
+          id="date"
+          name="date"
+          x-model="date"
+          hx-trigger="change"
+          hx-include="#event-filter-form"
+          class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+        >
+          <option value="" <%= !filters?.date ? "selected" : "" %>>All upcoming</option>
+          <option value="week" <%= filters?.date === "week" ? "selected" : "" %>>This week</option>
+          <option value="weekend" <%= filters?.date === "weekend" ? "selected" : "" %>>This weekend</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <button
+        type="submit"
+        class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+      >
+        Apply filters
+      </button>
+
+      <a
+        href="/home"
+        x-show="hasFilters"
+        x-cloak
+        class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+      >
+        Clear filters
+      </a>
+    </div>
+  </div>
+</form>
+
+<form
+  id="event-search-form"
+  x-data="{ q: '<%= searchQuery || "" %>' }"
+  action="/events/search"
+  method="GET"
+  class="mb-6"
+>
+  <label for="q" class="mb-2 block text-sm font-semibold text-slate-700">
+    Search events
+  </label>
+
+  <div class="relative">
+    <input
+      x-ref="searchInput"
+      type="search"
+      id="q"
+      name="q"
+      x-model="q"
+      placeholder="Search by title, description, or location..."
+      value="<%= searchQuery || '' %>"
+      hx-get="/events/search"
+      hx-target="#event-list"
+      hx-swap="innerHTML"
+      hx-trigger="keyup changed delay:300ms, search"
+      hx-push-url="true"
+      class="w-full rounded-2xl border border-slate-300 bg-white px-5 py-3 pr-12 text-base shadow-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+    />
+
+    <button
+      type="button"
+      x-show="q.length > 0"
+      x-cloak
+      x-on:click="q = ''; $nextTick(() => $refs.searchInput?.dispatchEvent(new Event('search', { bubbles: true })))"
+      class="absolute right-3 top-1/2 -translate-y-1/2 rounded-full px-2 py-1 text-sm font-semibold text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+      aria-label="Clear search"
+    >
+      ✕
+    </button>
+  </div>
+</form>
+
+<hr />
+
+<div id="event-list">
+  <%- include("partials/event-search-results", { events }) %>
+</div>
+
 <section class="mb-5 p-6 border border-slate-200 rounded-2xl bg-gradient-to-b from-white to-slate-50 shadow-lg">
   <h1 class="text-3xl font-bold text-slate-900 mb-3">Welcome to Project Starter</h1>
   <p class="text-slate-500">
