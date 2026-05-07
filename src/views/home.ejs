@@ -1,66 +1,169 @@
 <section class="mb-5 p-6 border border-slate-200 rounded-2xl bg-gradient-to-b from-white to-slate-50 shadow-lg">
-  <h1 class="text-3xl font-bold text-slate-900 mb-3">Welcome to Project Starter</h1>
-  <p class="text-slate-500">
-    You are signed in and ready to build. This placeholder page is where your
-    project's main content will go.
-  </p>
-  <% if (session.authenticatedUser) { %>
-    <p class="text-slate-500 mt-2 mb-0">
-      Signed in as <strong class="text-slate-700"><%= session.authenticatedUser.displayName %></strong>
-      (<%= session.authenticatedUser.email %>, role:
-      <strong class="text-slate-700"><%= session.authenticatedUser.role %></strong>).
-    </p>
-  <% } %>
+  <div class="flex items-start justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-bold text-slate-900 mb-3">Campus Events</h1>
+      <p class="text-slate-500">
+        Browse upcoming published events and narrow the list with filters.
+      </p>
+
+      <% if (session.authenticatedUser) { %>
+        <p class="text-slate-500 mt-2 mb-0">
+          Signed in as
+          <strong class="text-slate-700"><%= session.authenticatedUser.displayName %></strong>
+          (<%= session.authenticatedUser.email %>, role:
+          <strong class="text-slate-700"><%= session.authenticatedUser.role %></strong>).
+        </p>
+      <% } %>
+    </div>
+
+    <div class="shrink-0">
+      <a
+        href="/events/create"
+        class="inline-flex items-center px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700"
+      >
+        Create Event
+      </a>
+    </div>
+  </div>
 </section>
 
 <% if (pageError) { %>
   <%- include("partials/error", { message: pageError }) %>
 <% } %>
 
-<section class="max-w-3xl p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
+<section class="max-w-5xl p-6 border border-slate-200 rounded-2xl bg-white shadow-lg mb-5">
   <div class="mb-4">
-    <h2 class="text-xl font-semibold mb-2">Getting Started</h2>
-    <p class="text-slate-500">
-      This starter application provides authentication and role-based authorization
-      out of the box. Here are some ideas for where to begin:
+    <h2 class="text-xl font-semibold text-slate-900">Filter Events</h2>
+    <p class="text-slate-500 mt-1">
+      Use category and timeframe filters to narrow the event list.
     </p>
   </div>
 
-  <ul class="list-disc pl-5 space-y-2 text-slate-700">
-    <li>Replace this page with your project's main dashboard or landing page.</li>
-    <li>Add new routes in <code class="bg-slate-100 px-1 rounded text-sm">src/app.ts</code> and protect them with
-      <code class="bg-slate-100 px-1 rounded text-sm">requireAuthenticated</code> or <code class="bg-slate-100 px-1 rounded text-sm">requireRole</code>.</li>
-    <li>Create new EJS views in <code class="bg-slate-100 px-1 rounded text-sm">src/views/</code>.</li>
-    <li>Add your own models, services, and controllers under <code class="bg-slate-100 px-1 rounded text-sm">src/</code>.</li>
-    <li>Use the Prisma schema in <code class="bg-slate-100 px-1 rounded text-sm">prisma/schema.prisma</code> to define your database tables.</li>
-  </ul>
-</section>
-
-<section class="max-w-3xl mt-5 p-6 border border-slate-200 rounded-2xl bg-white shadow-lg" x-data="{ open: false }">
-  <button
-    @click="open = !open"
-    class="w-full flex items-center justify-between text-left bg-transparent border-0 p-0 cursor-pointer"
+  <form
+    action="/home"
+    method="GET"
+    class="rounded-2xl border border-slate-200 bg-slate-50 p-4"
+    hx-get="/home"
+    hx-target="#event-list"
+    hx-push-url="true"
+    hx-trigger="submit"
+    x-data="{
+      selectedCategory: '<%= typeof filters !== "undefined" ? filters.category : "" %>',
+      selectedTimeframe: '<%= typeof filters !== "undefined" ? filters.timeframe : "" %>'
+    }"
   >
-    <h2 class="text-xl font-semibold">Alpine.js Demo</h2>
-    <span class="text-slate-400 text-sm" x-text="open ? 'Hide' : 'Show'">Show</span>
-  </button>
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-end">
+      <div class="flex-1 min-w-0">
+        <label for="category" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">
+          Category
+        </label>
+        <select
+          id="category"
+          name="category"
+          x-model="selectedCategory"
+          x-bind:class="selectedCategory ? 'border-blue-500 ring-2 ring-blue-100 bg-white' : ''"
+          class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-700 shadow-sm focus:border-blue-500 focus:outline-none"
+        >
+          <option value="">All categories</option>
+          <option value="social" <%= typeof filters !== "undefined" && filters.category === "social" ? "selected" : "" %>>Social</option>
+          <option value="educational" <%= typeof filters !== "undefined" && filters.category === "educational" ? "selected" : "" %>>Educational</option>
+          <option value="volunteer" <%= typeof filters !== "undefined" && filters.category === "volunteer" ? "selected" : "" %>>Volunteer</option>
+          <option value="sports" <%= typeof filters !== "undefined" && filters.category === "sports" ? "selected" : "" %>>Sports</option>
+          <option value="arts" <%= typeof filters !== "undefined" && filters.category === "arts" ? "selected" : "" %>>Arts</option>
+          <option value="other" <%= typeof filters !== "undefined" && filters.category === "other" ? "selected" : "" %>>Other</option>
+        </select>
+      </div>
 
-  <div x-show="open" x-transition class="mt-4">
-    <p class="text-slate-500 mb-3">
-      Alpine.js is included via CDN and ready to use. This collapsible section is
-      a quick demonstration. Use <code class="bg-slate-100 px-1 rounded text-sm">x-data</code>,
-      <code class="bg-slate-100 px-1 rounded text-sm">x-show</code>,
-      <code class="bg-slate-100 px-1 rounded text-sm">@click</code>, and other
-      Alpine directives directly in your EJS templates.
-    </p>
-    <div x-data="{ count: 0 }" class="flex items-center gap-3">
-      <button
-        @click="count++"
-        class="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium cursor-pointer hover:bg-blue-700 text-sm"
-      >
-        Clicked: <span x-text="count">0</span>
-      </button>
-      <span class="text-sm text-slate-500">A simple Alpine.js counter</span>
+      <div class="flex-1 min-w-0">
+        <label for="timeframe" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">
+          Timeframe
+        </label>
+        <select
+          id="timeframe"
+          name="timeframe"
+          x-model="selectedTimeframe"
+          x-bind:class="selectedTimeframe ? 'border-blue-500 ring-2 ring-blue-100 bg-white' : ''"
+          class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-700 shadow-sm focus:border-blue-500 focus:outline-none"
+        >
+          <option value="">All upcoming</option>
+          <option value="upcoming" <%= typeof filters !== "undefined" && filters.timeframe === "upcoming" ? "selected" : "" %>>Upcoming</option>
+          <option value="this-week" <%= typeof filters !== "undefined" && filters.timeframe === "this-week" ? "selected" : "" %>>This week</option>
+          <option value="this-weekend" <%= typeof filters !== "undefined" && filters.timeframe === "this-weekend" ? "selected" : "" %>>This weekend</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-3 lg:shrink-0">
+        <button
+          type="submit"
+          class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-700"
+        >
+          Apply Filters
+        </button>
+
+        <a
+          href="/home"
+          x-cloak
+          x-show="selectedCategory || selectedTimeframe"
+          x-transition.opacity.duration.150ms
+          class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-medium hover:bg-slate-100"
+        >
+          Clear
+        </a>
+      </div>
     </div>
+
+    <div
+      x-cloak
+      x-show="selectedCategory || selectedTimeframe"
+      x-transition.opacity.duration.150ms
+      class="mt-4 pt-4 border-t border-slate-200"
+    >
+      <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">
+        Active Filters
+      </p>
+
+      <div class="flex flex-wrap gap-2">
+        <span
+          x-show="selectedCategory"
+          class="inline-flex items-center rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700 border border-blue-200"
+        >
+          Category:
+          <span
+            class="ml-1"
+            x-text="selectedCategory.charAt(0).toUpperCase() + selectedCategory.slice(1)"
+          ></span>
+        </span>
+
+        <span
+          x-show="selectedTimeframe"
+          class="inline-flex items-center rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700 border border-blue-200"
+        >
+          Timeframe:
+          <span
+            class="ml-1"
+            x-text="
+              selectedTimeframe === 'this-week' ? 'This week' :
+              selectedTimeframe === 'this-weekend' ? 'This weekend' :
+              selectedTimeframe === 'upcoming' ? 'Upcoming' :
+              selectedTimeframe
+            "
+          ></span>
+        </span>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="max-w-5xl p-6 border border-slate-200 rounded-2xl bg-white shadow-lg">
+  <div class="mb-3">
+    <h2 class="text-xl font-semibold text-slate-900">Upcoming Events</h2>
+    <p class="text-slate-500 mt-1">
+      Matching published events are shown below.
+    </p>
+  </div>
+
+  <div id="event-list">
+    <%- include("events/partials/event-list", { events: events }) %>
   </div>
 </section>
+
