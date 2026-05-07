@@ -1,0 +1,164 @@
+<section class="space-y-6">
+  <% if (pageError) { %>
+    <%- include("../../partials/error", { message: pageError }) %>
+  <% } %>
+
+  <% if (events.length === 0) { %>
+    <div class="rounded-3xl border border-slate-200 bg-slate-50 p-8 text-center text-slate-600">
+      <p class="text-lg font-medium">No events match your search.</p>
+      <p class="mt-2 text-sm">Try a different query or remove the filter.</p>
+    </div>
+  <% } %>
+
+  <% const currentUserId = session?.authenticatedUser?.userId; %>
+  <% events.forEach((event) => { %>
+    <% const isRegistered = currentUserId ? event.attendees.some((u) => u.id === currentUserId) : false; %>
+    <% const isWaitlisted = currentUserId ? event.waitlist.some((u) => u.id === currentUserId) : false; %>
+    <% const isFull = event.attendees.length >= event.capacity; %>
+
+    <article class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+
+        <!-- Event info -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center gap-2 text-slate-500 text-sm">
+            <span class="rounded-full bg-slate-100 px-3 py-1">
+              Category: <strong class="text-slate-700"><%= event.category %></strong>
+            </span>
+            <span class="rounded-full bg-slate-100 px-3 py-1">
+              Location: <strong class="text-slate-700"><%= event.location %></strong>
+            </span>
+          </div>
+          <h2 class="text-2xl font-semibold text-slate-900"><%= event.title %></h2>
+          <p class="text-slate-600"><%= event.description %></p>
+          <div class="flex flex-wrap gap-3 text-sm text-slate-500">
+            <span><strong>Date:</strong> <%= event.date.toDateString() %></span>
+            <span><strong>Time:</strong> <%= event.time %></span>
+            <span><strong>Capacity:</strong> <%= event.attendees.length %> / <%= event.capacity %></span>
+          </div>
+        </div>
+
+        <!-- Status badge + RSVP button -->
+        <div class="flex flex-col items-start gap-3 sm:items-end">
+
+          <!-- Status pill -->
+          <div class="text-sm">
+            <% if (isRegistered) { %>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-emerald-700 font-medium">
+                ✓ Registered
+              </span>
+            <% } else if (isWaitlisted) { %>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-amber-700 font-medium">
+                ⏱ Waitlisted
+              </span>
+            <% } else if (isFull) { %>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-slate-500 font-medium">
+                ⊘ Full
+              </span>
+            <% } else { %>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-blue-600 font-medium">
+                ⊕ Open
+              </span>
+            <% } %>
+          </div>
+
+          <% if (currentUserId) { %>
+
+            <% if (isRegistered) { %>
+              <form
+                method="post" action="/events/<%= event.id %>/toggle" class="m-0"
+                hx-post="/events/<%= event.id %>/toggle" hx-target="#eventList" hx-swap="innerHTML"
+                x-data="{ loading: false }"
+                @submit="loading = true"
+              >
+                <button
+                  type="submit"
+                  :disabled="loading"
+                  :class="loading ? 'opacity-60 cursor-wait scale-95' : 'hover:bg-red-700 hover:shadow-md active:scale-95'"
+                  class="inline-flex items-center gap-2 rounded-2xl bg-red-600 px-4 py-2
+                         text-white text-sm font-semibold ring-1 ring-red-700
+                         transition-all duration-200 ease-in-out
+                         focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-1"
+                >
+                  <svg x-show="loading" class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z"/>
+                  </svg>
+                  <span x-show="!loading">Cancel RSVP</span>
+                  <span x-show="loading">Cancelling…</span>
+                </button>
+              </form>
+
+            <% } else if (isWaitlisted) { %>
+              <form
+                method="post" action="/events/<%= event.id %>/toggle" class="m-0"
+                hx-post="/events/<%= event.id %>/toggle" hx-target="#eventList" hx-swap="innerHTML"
+                x-data="{ loading: false }"
+                @submit="loading = true"
+              >
+                <button
+                  type="submit"
+                  :disabled="loading"
+                  :class="loading ? 'opacity-60 cursor-wait scale-95' : 'hover:bg-amber-600 hover:shadow-md active:scale-95'"
+                  class="inline-flex items-center gap-2 rounded-2xl bg-amber-500 px-4 py-2
+                         text-white text-sm font-semibold ring-1 ring-amber-600
+                         transition-all duration-200 ease-in-out
+                         focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-1"
+                >
+                  <svg x-show="loading" class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z"/>
+                  </svg>
+                  <span x-show="!loading">Leave Waitlist</span>
+                  <span x-show="loading">Leaving…</span>
+                </button>
+              </form>
+
+            <% } else { %>
+              <form
+                method="post" action="/events/<%= event.id %>/toggle" class="m-0"
+                hx-post="/events/<%= event.id %>/toggle" hx-target="#eventList" hx-swap="innerHTML"
+                x-data="{ loading: false }"
+                @submit="loading = true"
+              >
+                <%# All color classes are decided by EJS here in the static class attribute.    %>
+                <%# Alpine's :class only handles the loading state — no EJS inside it at all.  %>
+                <button
+                  type="submit"
+                  :disabled="loading"
+                  :class="loading ? 'opacity-60 cursor-wait scale-95' : 'hover:shadow-md active:scale-95'"
+                  class="inline-flex items-center gap-2 rounded-2xl px-4 py-2
+                         text-white text-sm font-semibold
+                         transition-all duration-200 ease-in-out
+                         focus:outline-none focus:ring-2 focus:ring-offset-1
+                         <%= isFull
+                           ? 'bg-slate-500 ring-1 ring-slate-600 hover:bg-slate-600 focus:ring-slate-400'
+                           : 'bg-blue-600 ring-1 ring-blue-700 hover:bg-blue-700 focus:ring-blue-400' %>"
+                >
+                  <svg x-show="loading" class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4z"/>
+                  </svg>
+                  <span x-show="!loading"><%= isFull ? 'Join Waitlist' : 'RSVP' %></span>
+                  <span x-show="loading">Saving…</span>
+                </button>
+              </form>
+            <% } %>
+
+          <% } %>
+
+          
+            <a href="/events/<%= event.id %>"
+            class="inline-flex items-center justify-center rounded-2xl bg-slate-900 px-4 py-2
+                   text-white text-sm font-semibold
+                   hover:bg-slate-700 hover:shadow-md active:scale-95
+                   transition-all duration-200 ease-in-out
+                   focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-1"
+          >
+            View details
+          </a>
+        </div>
+      </div>
+    </article>
+  <% }) %>
+</section>
