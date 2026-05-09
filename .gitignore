@@ -147,3 +147,10 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# AI prompts
+CLAUDE.md
+
+# Some reference docs
+*.pdf
+CLAUDE_DOCS/
